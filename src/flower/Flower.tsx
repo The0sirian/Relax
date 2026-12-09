@@ -37,22 +37,19 @@ function GlowPetal({ progress, size, i }: { progress: SharedValue<number>; size:
 export function Flower({ progress, size }: { progress: SharedValue<number>; size: number }) {
   const c = size / 2;
   const twist = useDerivedValue(() => [{ rotate: ((1 - progress.value) * Math.PI) / 3 }]);
-  const glow = useDerivedValue(() => 0.25 + 0.3 * progress.value);
+  const glow = useDerivedValue(() => 0.1 + 0.2 * progress.value);
   return (
     <Canvas style={{ width: size, height: size }}>
       <Group transform={twist} origin={vec(c, c)}>
         <Group opacity={glow} blendMode="screen">
-          <Blur blur={size / 12} />
+          <Blur blur={size / 30} />
           {PETALS.map((_, i) => (
             <GlowPetal key={i} progress={progress} size={size} i={i} />
           ))}
         </Group>
-        <Group>
-          <Blur blur={size / 220} />
-          {PETALS.map((_, i) => (
-            <Petal key={i} progress={progress} size={size} i={i} />
-          ))}
-        </Group>
+        {PETALS.map((_, i) => (
+          <Petal key={i} progress={progress} size={size} i={i} />
+        ))}
       </Group>
     </Canvas>
   );
