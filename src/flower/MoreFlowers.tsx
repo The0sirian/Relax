@@ -37,19 +37,34 @@ function Ring({ progress, size, j }: { progress: SharedValue<number>; size: numb
 }
 
 export function RippleFlower({ progress, size }: FlowerProps) {
+  const c = size / 2;
+  const rings = Array.from({ length: RINGS }, (_, j) => <Ring key={j} progress={progress} size={size} j={j} />);
+  // The centre dot swells a little with the breath; a soft haze sits behind everything.
+  const dot = useDerivedValue(() => size * 0.035 * (1 + 0.6 * progress.value));
+  const haze = useDerivedValue(() => size * 0.46 * (0.2 + 0.8 * progress.value));
+  const hazeOpacity = useDerivedValue(() => 0.08 + 0.14 * progress.value);
   return (
     <FlowerCanvas size={size}>
+      <Circle cx={c} cy={c} r={haze} color={MINT} opacity={hazeOpacity}>
+        <Blur blur={size / 8} />
+      </Circle>
+      <Group opacity={0.5}>
+        <Blur blur={size / 25} />
+        {rings}
+      </Group>
       <Group>
         <Blur blur={size / 150} />
-        {Array.from({ length: RINGS }, (_, j) => (
-          <Ring key={j} progress={progress} size={size} j={j} />
-        ))}
+        {rings}
       </Group>
+      <Circle cx={c} cy={c} r={dot} color="#e8fff9" opacity={0.3}>
+        <Blur blur={size / 40} />
+      </Circle>
+      <Circle cx={c} cy={c} r={dot} color="#e8fff9" />
     </FlowerCanvas>
   );
 }
 
-// Tide: water across the whole screen width, rising to 80% of the screen height at full breath.
+// Tide: water across the whole screen width, rising to 90% of the screen height at full breath.
 // Plain worklet taking numbers: reading progress.value inside the derived value is what makes it update.
 const HALF = 1.35; // canvas extent from the centre, in flower sizes: wider and taller than a phone screen
 
@@ -59,7 +74,7 @@ function wave(p: number, shift: number, amp: number, c: number, size: number, H:
   const left = c - HALF * size;
   const bottom = c + HALF * size;
   // Screen bottom sits 60% of the screen below the flower's centre (the flower is at 39.5% from the top).
-  const level = c + 0.605 * H - 0.8 * H * (0.05 + 0.95 * p);
+  const level = c + 0.605 * H - 0.9 * H * (0.05 + 0.95 * p);
   b.moveTo(left, bottom);
   for (let s = 0; s <= 32; s++) {
     const t = s / 32;
@@ -77,7 +92,7 @@ export function TideFlower({ progress, size }: FlowerProps) {
   const front = useDerivedValue(() => wave(progress.value, 0, 0.025, c, size, H));
   // Light surface, mint, cyan, then a deeper blue down in the water.
   const colors = ['#9ff8e6', MINT, '#14b8d6', '#2c6fc4'];
-  const start = vec(c, c + 0.605 * H - 0.8 * H);
+  const start = vec(c, c + 0.605 * H - 0.9 * H);
   const end = vec(c, c + 0.605 * H);
   const water = <LinearGradient start={start} end={end} colors={colors} />;
   return (
