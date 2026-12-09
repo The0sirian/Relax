@@ -16,7 +16,8 @@ import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, STRENGTHS, type Settings, type Str
 
 const MINT = '#24dfb2';
 const KEEP = 'breathe';
-const LEAD_MS = 1500; // the flower closes to its dot while the settings fade away
+const CLOSE_MS = 1500; // the flower closes to its dot while the settings fade away
+const LEAD_MS = CLOSE_MS + 4000; // then 4 s of stillness before the first breath
 const EASE = Easing.inOut(Easing.quad);
 const STYLES: Record<Strength, Haptics.ImpactFeedbackStyle> = {
   soft: Haptics.ImpactFeedbackStyle.Light,
@@ -96,7 +97,7 @@ export default function Home() {
     setLabel('Get ready');
     setLeft(clock(totalMs));
     run.value = withTiming(1, { duration: 1000 });
-    progress.value = withTiming(0, { duration: LEAD_MS, easing: EASE });
+    progress.value = withTiming(0, { duration: CLOSE_MS, easing: EASE });
     tickRef.current = setInterval(() => setLeft(clock(endAt - Date.now())), 500);
 
     cancelRef.current = runSession(events, (e) => {
@@ -158,21 +159,25 @@ export default function Home() {
 
       <Animated.View pointerEvents={running ? 'none' : 'auto'}
         style={[s.panel, { left: pad, right: pad, bottom: insets.bottom + 16 }, settingsStyle]}>
-        <Row title="DURATION" value={`${st.minutes} min`}>
-          <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
-            onChange={(i) => change({ minutes: MINUTES[i] })} />
-        </Row>
-        <Row title="BREATHS PER MINUTE" value={st.bpm.toFixed(1)}>
-          <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
-        </Row>
-        <Row title="TYPE" value={labelOf(st.type)}>
-          <Pick min={0} max={TYPES.length - 1} step={1} value={TYPES.indexOf(st.type)}
-            onChange={(i) => change({ type: TYPES[i], bpm: defaultBpm(TYPES[i]) })} />
-        </Row>
-        <Row title="TAP STRENGTH" value={st.strength[0].toUpperCase() + st.strength.slice(1)}>
-          <Pick min={0} max={STRENGTHS.length - 1} step={1} value={STRENGTHS.indexOf(st.strength)}
-            onChange={(i) => { change({ strength: STRENGTHS[i] }); Haptics.impactAsync(STYLES[STRENGTHS[i]]); }} />
-        </Row>
+        <View style={s.pair}>
+          <Row title="DURATION" value={`${st.minutes} min`}>
+            <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
+              onChange={(i) => change({ minutes: MINUTES[i] })} />
+          </Row>
+          <Row title="BREATHS / MIN" value={st.bpm.toFixed(1)}>
+            <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
+          </Row>
+        </View>
+        <View style={s.pair}>
+          <Row title="TYPE" value={labelOf(st.type)}>
+            <Pick min={0} max={TYPES.length - 1} step={1} value={TYPES.indexOf(st.type)}
+              onChange={(i) => change({ type: TYPES[i], bpm: defaultBpm(TYPES[i]) })} />
+          </Row>
+          <Row title="TAPS" value={st.strength[0].toUpperCase() + st.strength.slice(1)}>
+            <Pick min={0} max={STRENGTHS.length - 1} step={1} value={STRENGTHS.indexOf(st.strength)}
+              onChange={(i) => { change({ strength: STRENGTHS[i] }); Haptics.impactAsync(STYLES[STRENGTHS[i]]); }} />
+          </Row>
+        </View>
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'auto' : 'none'}
@@ -192,7 +197,8 @@ const s = StyleSheet.create({
   label: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   left: { color: '#8e8e93', fontSize: 15, marginTop: 4, fontVariant: ['tabular-nums'] },
   panel: { position: 'absolute' },
-  rowBox: { marginTop: 6 },
+  pair: { flexDirection: 'row', gap: 22 },
+  rowBox: { flex: 1, marginTop: 10 },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
   v: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
