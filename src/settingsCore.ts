@@ -1,0 +1,24 @@
+import { type BreathType, TYPES, defaultBpm } from './breath/plan.ts';
+
+export type Strength = 'soft' | 'medium' | 'strong';
+export type Settings = { minutes: number; bpm: number; type: BreathType; strength: Strength };
+
+export const STRENGTHS: Strength[] = ['soft', 'medium', 'strong'];
+export const MINUTES = [1, 2, 3, 5, 10, 15, 20];
+export const BPM_MIN = 2;
+export const BPM_MAX = 12;
+
+export const DEFAULTS: Settings = { minutes: 5, bpm: defaultBpm('regular'), type: 'regular', strength: 'medium' };
+
+// Anything missing or out of range falls back to the default for that field.
+export function parseSettings(raw: unknown): Settings {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const type = TYPES.includes(o.type as BreathType) ? (o.type as BreathType) : DEFAULTS.type;
+  const minutes = MINUTES.includes(o.minutes as number) ? (o.minutes as number) : DEFAULTS.minutes;
+  const bpm =
+    typeof o.bpm === 'number' && Number.isFinite(o.bpm) && o.bpm >= BPM_MIN && o.bpm <= BPM_MAX
+      ? o.bpm
+      : defaultBpm(type);
+  const strength = STRENGTHS.includes(o.strength as Strength) ? (o.strength as Strength) : DEFAULTS.strength;
+  return { minutes, bpm, type, strength };
+}
