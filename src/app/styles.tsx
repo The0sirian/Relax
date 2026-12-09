@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuroraFlower } from '@/flower/AuroraFlower';
 import { Flower } from '@/flower/Flower';
-import { LotusFlower, OrbFlower, RippleFlower, StardustFlower, TideFlower } from '@/flower/MoreFlowers';
+import { RippleFlower, TideFlower } from '@/flower/MoreFlowers';
 import { RingFlower } from '@/flower/RingFlower';
 
 const MINT = '#24dfb2';
@@ -14,11 +14,8 @@ const STYLES = [
   { name: 'Petals', Comp: Flower },
   { name: 'Rings', Comp: RingFlower },
   { name: 'Aurora', Comp: AuroraFlower },
-  { name: 'Orb', Comp: OrbFlower },
   { name: 'Ripples', Comp: RippleFlower },
-  { name: 'Stardust', Comp: StardustFlower },
   { name: 'Tide', Comp: TideFlower },
-  { name: 'Lotus', Comp: LotusFlower },
 ];
 
 // Test screen: every style breathes in and out on a loop, with the twist on as in a session.
