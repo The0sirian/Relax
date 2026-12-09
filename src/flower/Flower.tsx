@@ -6,19 +6,15 @@ import { PETAL_RADIUS, PETALS } from './petals';
 const LIGHT = '#24dfb2';
 const DARK = '#289f9f';
 const GLOW = '#6ff0d6';
+const CLOSED = 0.18; // petal size when closed, as a share of open: a small bright dot
 
-// progress 0 = small closed ball, 1 = fully open.
+// progress 0 = small closed dot, 1 = fully open. The petals twist 60 degrees on the way,
+// like the Apple Watch Breathe flower.
 function usePetal(progress: SharedValue<number>, size: number, i: number) {
   const k = size / 1000;
-  const cx = useDerivedValue(() => {
-    const t = progress.value;
-    return 500 * k + PETALS[i].x * k * (0.42 + 0.58 * t) * (0.55 + 0.45 * t);
-  });
-  const cy = useDerivedValue(() => {
-    const t = progress.value;
-    return 500 * k + PETALS[i].y * k * (0.42 + 0.58 * t) * (0.55 + 0.45 * t);
-  });
-  const r = useDerivedValue(() => PETAL_RADIUS * k * (0.42 + 0.58 * progress.value));
+  const cx = useDerivedValue(() => 500 * k + PETALS[i].x * k * progress.value);
+  const cy = useDerivedValue(() => 500 * k + PETALS[i].y * k * progress.value);
+  const r = useDerivedValue(() => PETAL_RADIUS * k * (CLOSED + (1 - CLOSED) * progress.value));
   const start = useDerivedValue(() => vec(cx.value, cy.value - r.value));
   const end = useDerivedValue(() => vec(cx.value, cy.value + r.value));
   return { cx, cy, r, start, end };
@@ -26,14 +22,10 @@ function usePetal(progress: SharedValue<number>, size: number, i: number) {
 
 function Petal({ progress, size, i }: { progress: SharedValue<number>; size: number; i: number }) {
   const { cx, cy, r, start, end } = usePetal(progress, size, i);
-  const rim = useDerivedValue(() => 0.3 * progress.value);
   return (
-    <>
-      <Circle cx={cx} cy={cy} r={r} opacity={0.62} blendMode="screen">
-        <LinearGradient start={start} end={end} colors={[LIGHT, DARK]} />
-      </Circle>
-      <Circle cx={cx} cy={cy} r={r} style="stroke" strokeWidth={size / 180} color={LIGHT} opacity={rim} />
-    </>
+    <Circle cx={cx} cy={cy} r={r} opacity={0.7} blendMode="screen">
+      <LinearGradient start={start} end={end} colors={[LIGHT, DARK]} />
+    </Circle>
   );
 }
 
@@ -43,18 +35,25 @@ function GlowPetal({ progress, size, i }: { progress: SharedValue<number>; size:
 }
 
 export function Flower({ progress, size }: { progress: SharedValue<number>; size: number }) {
-  const glow = useDerivedValue(() => 0.12 + 0.3 * progress.value);
+  const c = size / 2;
+  const twist = useDerivedValue(() => [{ rotate: ((1 - progress.value) * Math.PI) / 3 }]);
+  const glow = useDerivedValue(() => 0.25 + 0.3 * progress.value);
   return (
     <Canvas style={{ width: size, height: size }}>
-      <Group opacity={glow} blendMode="screen">
-        <Blur blur={size / 22} />
-        {PETALS.map((_, i) => (
-          <GlowPetal key={i} progress={progress} size={size} i={i} />
-        ))}
+      <Group transform={twist} origin={vec(c, c)}>
+        <Group opacity={glow} blendMode="screen">
+          <Blur blur={size / 12} />
+          {PETALS.map((_, i) => (
+            <GlowPetal key={i} progress={progress} size={size} i={i} />
+          ))}
+        </Group>
+        <Group>
+          <Blur blur={size / 220} />
+          {PETALS.map((_, i) => (
+            <Petal key={i} progress={progress} size={size} i={i} />
+          ))}
+        </Group>
       </Group>
-      {PETALS.map((_, i) => (
-        <Petal key={i} progress={progress} size={size} i={i} />
-      ))}
     </Canvas>
   );
 }
