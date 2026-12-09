@@ -39,6 +39,9 @@ export default function SettingsScreen() {
         ))}
       </View>
       <Text style={s.note}>How hard each haptic tap feels during a session. Tap a choice to feel it.</Text>
+      <Pressable onPress={() => router.push('/styles')} style={s.link} accessibilityRole="button">
+        <Text style={s.btnText}>Flower styles (preview)</Text>
+      </Pressable>
     </View>
   );
 }
@@ -54,5 +57,6 @@ const s = StyleSheet.create({
   btnOn: { backgroundColor: MINT },
   btnText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
   btnTextOn: { color: '#000' },
+  link: { marginTop: 32, paddingVertical: 14, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   note: { color: '#8e8e93', fontSize: 13, marginTop: 12 },
 });

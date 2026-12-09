@@ -34,9 +34,10 @@ function GlowPetal({ progress, size, i }: { progress: SharedValue<number>; size:
   return <Circle cx={cx} cy={cy} r={r} color={GLOW} />;
 }
 
-export function Flower({ progress, twist, size }: {
-  progress: SharedValue<number>; twist: SharedValue<number>; size: number;
-}) {
+// Every flower style takes these: progress 0 = closed dot, 1 = open; twist 0 or 1 turns the rotation off or on.
+export type FlowerProps = { progress: SharedValue<number>; twist: SharedValue<number>; size: number };
+
+export function Flower({ progress, twist, size }: FlowerProps) {
   const c = size / 2;
   // `twist` is 0 while idle (a pure grow and shrink) and 1 in a session (60 degrees over the full breath).
   const turn = useDerivedValue(() => [{ rotate: (1 - progress.value) * twist.value * (Math.PI / 3) }]);
