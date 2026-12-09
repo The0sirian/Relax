@@ -44,8 +44,8 @@ export type FlowerProps = { progress: SharedValue<number>; twist: SharedValue<nu
 
 export function Flower({ progress, twist, size }: FlowerProps) {
   const c = size / 2;
-  // `twist` is 0 while idle (a pure grow and shrink) and 1 in a session (60 degrees over the full breath).
-  const turn = useDerivedValue(() => [{ rotate: (1 - progress.value) * twist.value * (Math.PI / 3) }]);
+  // `twist` is 0 while idle (a pure grow and shrink) and 1 in a session (30 degrees over the full breath, as gentle as Rings).
+  const turn = useDerivedValue(() => [{ rotate: (1 - progress.value) * twist.value * (Math.PI / 6) }]);
   const glow = useDerivedValue(() => 0.1 + 0.2 * progress.value);
   return (
     <FlowerCanvas size={size}>

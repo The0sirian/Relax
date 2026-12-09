@@ -24,6 +24,7 @@ const KEEP = 'breathe';
 const CLOSE_MS = 4500; // the flower slowly closes to its dot while the settings fade away
 const LEAD_MS = CLOSE_MS + 3000; // then 3 s of stillness before the first breath
 const EASE = Easing.inOut(Easing.sin); // soft at both ends, no sharp acceleration
+const HOLD_DRIFT = 0.035; // how far the flower drifts back and forth during a hold
 // Breathing in: the same soft start as EASE, with only a slightly longer settle at the very end.
 const EASE_IN = Easing.bezier(0.37, 0, 0.45, 1);
 
@@ -122,6 +123,9 @@ export default function Home() {
           progress.set(withTiming(0, { duration: phases.outMs, easing: EASE }));
         } else {
           setLabel('');
+          // During a hold the flower keeps breathing a tiny bit, so the stillness never feels frozen.
+          const full = e.phase === 'holdIn';
+          progress.set(withRepeat(withTiming(full ? 1 - HOLD_DRIFT : HOLD_DRIFT, { duration: 2800, easing: EASE }), -1, true));
         }
       } else {
         setLabel('Well done');
