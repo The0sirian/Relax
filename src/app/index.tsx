@@ -25,6 +25,8 @@ const CLOSE_MS = 4500; // the flower slowly closes to its dot while the settings
 const LEAD_MS = CLOSE_MS + 3000; // then 3 s of stillness before the first breath
 const EASE = Easing.inOut(Easing.sin); // soft at both ends, no sharp acceleration
 const HOLD_DRIFT = 0.035; // how far the flower drifts back and forth during a hold
+// After a breath the flower keeps drifting a tiny bit, so the stillness never feels frozen.
+const drift = (to: number) => withRepeat(withTiming(to, { duration: 2800, easing: EASE }), -1, true);
 // Breathing in: the same soft start as EASE, with only a slightly longer settle at the very end.
 const EASE_IN = Easing.bezier(0.37, 0, 0.45, 1);
 
@@ -117,15 +119,14 @@ export default function Home() {
       } else if (e.kind === 'phase') {
         if (e.phase === 'in') {
           setLabel('Breathe in');
-          progress.set(withTiming(1, { duration: phases.inMs, easing: EASE_IN }));
+          // The inhale takes up to 25% longer than its phase, reaching full into the rest, so it feels slower.
+          const ms = phases.inMs + Math.min(0.25 * phases.inMs, phases.holdInMs);
+          progress.set(withSequence(withTiming(1, { duration: ms, easing: EASE_IN }), drift(1 - HOLD_DRIFT)));
         } else if (e.phase === 'out') {
           setLabel('Breathe out');
-          progress.set(withTiming(0, { duration: phases.outMs, easing: EASE }));
+          progress.set(withSequence(withTiming(0, { duration: phases.outMs, easing: EASE }), drift(HOLD_DRIFT)));
         } else {
           setLabel('');
-          // During a hold the flower keeps breathing a tiny bit, so the stillness never feels frozen.
-          const full = e.phase === 'holdIn';
-          progress.set(withRepeat(withTiming(full ? 1 - HOLD_DRIFT : HOLD_DRIFT, { duration: 2800, easing: EASE }), -1, true));
         }
       } else {
         setLabel('Well done');
