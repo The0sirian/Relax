@@ -14,19 +14,15 @@ import { TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
 import { runSession } from '@/breath/runSession';
 import { buildTimeline } from '@/breath/timeline';
 import { Flower } from '@/flower/Flower';
+import { IMPACT } from '@/impact';
 import { loadSettings, saveSettings } from '@/settings';
-import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, type Strength } from '@/settingsCore';
+import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings } from '@/settingsCore';
 
 const MINT = '#24dfb2';
 const KEEP = 'breathe';
-const CLOSE_MS = 1500; // the flower closes to its dot while the settings fade away
+const CLOSE_MS = 4500; // the flower slowly closes to its dot while the settings fade away
 const LEAD_MS = CLOSE_MS + 4000; // then 4 s of stillness before the first breath
-const EASE = Easing.inOut(Easing.quad);
-const STYLES: Record<Strength, Haptics.ImpactFeedbackStyle> = {
-  soft: Haptics.ImpactFeedbackStyle.Light,
-  medium: Haptics.ImpactFeedbackStyle.Medium,
-  strong: Haptics.ImpactFeedbackStyle.Heavy,
-};
+const EASE = Easing.inOut(Easing.sin); // soft at both ends, no sharp acceleration
 
 // Waiting to be tapped, the flower breathes slowly by itself.
 const idle = () =>
@@ -91,8 +87,8 @@ export default function Home() {
     if (tickRef.current) clearInterval(tickRef.current);
     if (backRef.current) clearTimeout(backRef.current);
     deactivateKeepAwake(KEEP);
-    progress.set(withSequence(withTiming(1, { duration: 1600, easing: EASE }), idle()));
-    run.value = withTiming(0, { duration: 1000 });
+    progress.set(withSequence(withTiming(1, { duration: 3200, easing: EASE }), idle()));
+    run.value = withTiming(0, { duration: 2200 });
     setRunning(false);
   };
 
@@ -106,13 +102,13 @@ export default function Home() {
     setRunning(true);
     setLabel('Get ready');
     setLeft(clock(totalMs));
-    run.value = withTiming(1, { duration: 1000 });
+    run.value = withTiming(1, { duration: 2500 });
     progress.set(withTiming(0, { duration: CLOSE_MS, easing: EASE }));
     tickRef.current = setInterval(() => setLeft(clock(endAt - Date.now())), 500);
 
     cancelRef.current = runSession(events, (e) => {
       if (e.kind === 'tap') {
-        Haptics.impactAsync(STYLES[st.strength]);
+        Haptics.impactAsync(IMPACT[st.strength]);
       } else if (e.kind === 'phase') {
         if (e.phase === 'in') {
           setLabel('Breathe in');

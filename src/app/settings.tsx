@@ -4,15 +4,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { IMPACT } from '@/impact';
 import { loadSettings, saveSettings } from '@/settings';
 import { DEFAULTS, STRENGTHS, type Settings, type Strength } from '@/settingsCore';
 
 const MINT = '#24dfb2';
-const SAMPLE: Record<Strength, Haptics.ImpactFeedbackStyle> = {
-  soft: Haptics.ImpactFeedbackStyle.Light,
-  medium: Haptics.ImpactFeedbackStyle.Medium,
-  strong: Haptics.ImpactFeedbackStyle.Heavy,
-};
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -20,7 +16,7 @@ export default function SettingsScreen() {
   useEffect(() => { loadSettings().then(setSt); }, []);
 
   const pick = (strength: Strength) => {
-    Haptics.impactAsync(SAMPLE[strength]);
+    Haptics.impactAsync(IMPACT[strength]);
     const next = { ...st, strength };
     setSt(next);
     saveSettings(next);
@@ -53,8 +49,8 @@ const s = StyleSheet.create({
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   done: { color: MINT, fontSize: 17, fontWeight: '600' },
   h: { color: '#8e8e93', fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginBottom: 10 },
-  row: { flexDirection: 'row', gap: 8 },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  btn: { flexGrow: 1, flexBasis: '30%', paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   btnOn: { backgroundColor: MINT },
   btnText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
   btnTextOn: { color: '#000' },

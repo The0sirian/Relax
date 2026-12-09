@@ -10,6 +10,9 @@ assert.ok(MINUTES.includes(r.minutes) && r.bpm >= BPM_MIN && r.bpm <= BPM_MAX);
 assert.equal(parseSettings({ bpm: NaN }).bpm, DEFAULTS.bpm);
 assert.equal(parseSettings({ type: 'box', bpm: 'fast' }).bpm, defaultBpm('box'));
 
-const ok = { minutes: 10, bpm: 5.5, type: 'relax', strength: 'strong' };
-assert.deepEqual(parseSettings(ok), ok);
+for (const strength of ['soft', 'light', 'medium', 'heavy', 'rigid']) {
+  const ok = { minutes: 10, bpm: 5.5, type: 'relax', strength };
+  assert.deepEqual(parseSettings(ok), ok);
+}
+assert.equal(parseSettings({ strength: 'strong' }).strength, 'heavy'); // saved by an earlier version
 console.log('settings ok');

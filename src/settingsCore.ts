@@ -1,9 +1,9 @@
 import { type BreathType, TYPES, defaultBpm } from './breath/plan.ts';
 
-export type Strength = 'soft' | 'medium' | 'strong';
+export type Strength = 'soft' | 'light' | 'medium' | 'heavy' | 'rigid';
 export type Settings = { minutes: number; bpm: number; type: BreathType; strength: Strength };
 
-export const STRENGTHS: Strength[] = ['soft', 'medium', 'strong'];
+export const STRENGTHS: Strength[] = ['soft', 'light', 'medium', 'heavy', 'rigid'];
 export const MINUTES = [1, 2, 3, 5, 10, 15, 20];
 export const BPM_MIN = 2;
 export const BPM_MAX = 12;
@@ -19,6 +19,7 @@ export function parseSettings(raw: unknown): Settings {
     typeof o.bpm === 'number' && Number.isFinite(o.bpm) && o.bpm >= BPM_MIN && o.bpm <= BPM_MAX
       ? o.bpm
       : defaultBpm(type);
-  const strength = STRENGTHS.includes(o.strength as Strength) ? (o.strength as Strength) : DEFAULTS.strength;
+  const saved = o.strength === 'strong' ? 'heavy' : o.strength; // 'strong' was the old name for heavy
+  const strength = STRENGTHS.includes(saved as Strength) ? (saved as Strength) : DEFAULTS.strength;
   return { minutes, bpm, type, strength };
 }
