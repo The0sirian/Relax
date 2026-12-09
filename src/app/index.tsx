@@ -30,7 +30,7 @@ const STYLES: Record<Strength, Haptics.ImpactFeedbackStyle> = {
 
 // Waiting to be tapped, the flower breathes slowly by itself.
 const idle = () =>
-  withRepeat(withSequence(withTiming(0.8, { duration: 4500, easing: EASE }), withTiming(1, { duration: 4500, easing: EASE })), -1);
+  withRepeat(withSequence(withTiming(0.7, { duration: 4500, easing: EASE }), withTiming(1, { duration: 4500, easing: EASE })), -1);
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));

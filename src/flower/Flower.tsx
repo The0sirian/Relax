@@ -6,6 +6,7 @@ import { PETAL_RADIUS, PETALS } from './petals';
 const LIGHT = '#24dfb2';
 const DARK = '#289f9f';
 const GLOW = '#6ff0d6';
+const TWIST_FROM = 0.7;
 const CLOSED = 0.18; // petal size when closed, as a share of open: a small bright dot
 
 // progress 0 = small closed dot, 1 = fully open. The petals twist 60 degrees on the way,
@@ -36,7 +37,10 @@ function GlowPetal({ progress, size, i }: { progress: SharedValue<number>; size:
 
 export function Flower({ progress, size }: { progress: SharedValue<number>; size: number }) {
   const c = size / 2;
-  const twist = useDerivedValue(() => [{ rotate: ((1 - progress.value) * Math.PI) / 3 }]);
+  // The twist only happens below TWIST_FROM, so the idle breathing (0.7 to 1) is a pure grow and shrink.
+  const twist = useDerivedValue(() => [
+    { rotate: (Math.max(0, TWIST_FROM - progress.value) / TWIST_FROM) * (Math.PI / 3) },
+  ]);
   const glow = useDerivedValue(() => 0.1 + 0.2 * progress.value);
   return (
     <Canvas style={{ width: size, height: size }}>
