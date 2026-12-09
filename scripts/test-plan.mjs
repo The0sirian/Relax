@@ -11,10 +11,14 @@ p = phasesOf('box', 4);
 for (const k of ['inMs', 'holdInMs', 'outMs', 'holdOutMs']) near(p[k], 3750, 'box ' + k);
 
 p = phasesOf('regular', 6);
-assert.deepEqual([p.inMs, p.holdInMs, p.outMs, p.holdOutMs], [5000, 0, 5000, 0]);
+assert.deepEqual([p.inMs, p.holdInMs, p.outMs, p.holdOutMs], [3500, 1500, 3500, 1500]);
 
-p = phasesOf('relax', 5);
-near(p.inMs, 4800, 'relax in'); near(p.outMs, 7200, 'relax out');
+p = phasesOf('relax', 5); // cycle 12000, rest 1500 each, 9000 left split 4:6
+near(p.inMs, 3600, 'relax in'); near(p.holdInMs, 1500, 'relax rest');
+near(p.outMs, 5400, 'relax out'); near(p.holdOutMs, 1500, 'relax rest 2');
+
+p = phasesOf('regular', 12); // fast: rest shrinks to 15% of the 5 s cycle
+near(p.holdInMs, 750, 'regular fast rest');
 
 for (const t of TYPES) for (const bpm of [3, 5, 6.5, 10]) near(sum(phasesOf(t, bpm)), 60000 / bpm, `${t} sum`);
 

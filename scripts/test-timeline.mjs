@@ -27,7 +27,8 @@ let r = buildTimeline('regular', 6, 1);
 assert.equal(r.totalMs, 60000);
 assert.equal(count(r.events, 'in'), 6);
 assert.equal(count(r.events, 'out'), 6);
-assert.equal(count(r.events, 'holdIn'), 0);
+assert.equal(count(r.events, 'holdIn'), 6); // the rest after each in-breath
+assert.equal(count(r.events, 'holdOut'), 6);
 
 r = buildTimeline('box', 4, 1);
 assert.equal(count(r.events, 'holdIn'), 4);
