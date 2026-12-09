@@ -3,7 +3,7 @@ import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useFocusEffect } from 'expo-router';
-import { setStatusBarHidden } from 'expo-status-bar';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -89,7 +89,6 @@ export default function Home() {
     if (tickRef.current) clearInterval(tickRef.current);
     if (backRef.current) clearTimeout(backRef.current);
     deactivateKeepAwake(KEEP);
-    setStatusBarHidden(false, 'fade');
     progress.set(withSequence(withTiming(IDLE_LOW, { duration: 3200, easing: EASE }), idle()));
     run.value = withTiming(0, { duration: 2200 });
     setRunning(false);
@@ -99,7 +98,6 @@ export default function Home() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setAudioModeAsync({ playsInSilentMode: true });
     activateKeepAwakeAsync(KEEP);
-    setStatusBarHidden(true, 'fade'); // clock, wifi and battery fade away for the session
     const { events, totalMs } = buildTimeline(st.type, st.bpm, st.minutes);
     const phases = phasesOf(st.type, st.bpm);
     const endAt = Date.now() + LEAD_MS + totalMs;
@@ -154,6 +152,8 @@ export default function Home() {
 
   return (
     <View style={s.screen}>
+      {/* Clock, wifi and battery fade away for the session. */}
+      <StatusBar style="light" hidden={running} animated hideTransitionAnimation="fade" />
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
         style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
         <Flower progress={progress} twist={run} size={size} />
