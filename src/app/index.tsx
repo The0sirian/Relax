@@ -25,8 +25,9 @@ const LEAD_MS = CLOSE_MS + 4000; // then 4 s of stillness before the first breat
 const EASE = Easing.inOut(Easing.sin); // soft at both ends, no sharp acceleration
 
 // Waiting to be tapped, the flower breathes slowly by itself.
-const idle = () =>
-  withRepeat(withSequence(withTiming(0.7, { duration: 4500, easing: EASE }), withTiming(1, { duration: 4500, easing: EASE })), -1);
+// One animation played back and forth (reverse), from IDLE_LOW up to open, so there is no restart point to snap at.
+const IDLE_LOW = 0.7;
+const idle = () => withRepeat(withTiming(1, { duration: 4500, easing: EASE }), -1, true);
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -59,7 +60,7 @@ export default function Home() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const player = useAudioPlayer(require('../../assets/sounds/chime.wav'));
-  const progress = useSharedValue(1); // flower: 1 open, 0 dot
+  const progress = useSharedValue(IDLE_LOW); // flower: 1 open, 0 dot; idle breathing starts at its low point
   const run = useSharedValue(0); // 0 settings showing, 1 session showing
   const [st, setSt] = useState<Settings>(DEFAULTS);
   const [ready, setReady] = useState(false);
@@ -87,7 +88,7 @@ export default function Home() {
     if (tickRef.current) clearInterval(tickRef.current);
     if (backRef.current) clearTimeout(backRef.current);
     deactivateKeepAwake(KEEP);
-    progress.set(withSequence(withTiming(1, { duration: 3200, easing: EASE }), idle()));
+    progress.set(withSequence(withTiming(IDLE_LOW, { duration: 3200, easing: EASE }), idle()));
     run.value = withTiming(0, { duration: 2200 });
     setRunning(false);
   };
