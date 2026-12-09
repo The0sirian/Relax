@@ -24,6 +24,8 @@ const KEEP = 'breathe';
 const CLOSE_MS = 4500; // the flower slowly closes to its dot while the settings fade away
 const LEAD_MS = CLOSE_MS + 3000; // then 3 s of stillness before the first breath
 const EASE = Easing.inOut(Easing.sin); // soft at both ends, no sharp acceleration
+// Breathing in: a gentle start and a long, slow settle into fully open, so it never stops abruptly.
+const EASE_IN = Easing.bezier(0.3, 0, 0.1, 1);
 
 // Waiting to be tapped, the flower breathes slowly by itself.
 // One animation played back and forth (reverse), from IDLE_LOW up to open, so there is no restart point to snap at.
@@ -114,7 +116,7 @@ export default function Home() {
       } else if (e.kind === 'phase') {
         if (e.phase === 'in') {
           setLabel('Breathe in');
-          progress.set(withTiming(1, { duration: phases.inMs, easing: EASE }));
+          progress.set(withTiming(1, { duration: phases.inMs, easing: EASE_IN }));
         } else if (e.phase === 'out') {
           setLabel('Breathe out');
           progress.set(withTiming(0, { duration: phases.outMs, easing: EASE }));
