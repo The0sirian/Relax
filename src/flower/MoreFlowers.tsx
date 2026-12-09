@@ -1,6 +1,5 @@
 import { Blur, Circle, Group, LinearGradient, Path, Skia, vec } from '@shopify/react-native-skia';
-import { useEffect } from 'react';
-import { Easing, type SharedValue, useDerivedValue, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 import { mix } from './colors';
 import type { FlowerProps } from './Flower';
@@ -9,15 +8,14 @@ import { FlowerCanvas } from './FlowerCanvas';
 const MINT = '#24dfb2';
 const CYAN = '#00c8e8';
 
-// Ripples: rings are born in the centre and travel outward, fading as they go, like a drop in water.
-// The breath sets how bright and how thick they are; the travelling itself never reverses.
+// Ripples: rings travel outward from the centre as you inhale and back in as you exhale,
+// fading near the centre and the edge. The breath itself is the travel, so it always reverses with it.
 const RINGS = 5;
-const PERIOD = 7000; // one ring's trip from centre to edge
+const TRAVEL = 1.6; // how many ring spacings a full breath moves the rings
 
-function Ring({ clock, progress, size, k }: { clock: SharedValue<number>; progress: SharedValue<number>; size: number; k: number }) {
-  const life = useDerivedValue(() => (clock.value + k / RINGS) % 1);
+function Ring({ progress, size, k }: { progress: SharedValue<number>; size: number; k: number }) {
+  const life = useDerivedValue(() => (((progress.value * TRAVEL + k / RINGS) % 1) + 1) % 1);
   const r = useDerivedValue(() => size * 0.02 + size * 0.46 * life.value);
-  // Fades in from the centre, then out towards the edge; the breath lifts the whole thing.
   const opacity = useDerivedValue(() => {
     const t = life.value;
     return Math.min(t * 6, 1) * (1 - t) * (0.3 + 0.7 * progress.value) * 0.9;
@@ -37,56 +35,53 @@ function Ring({ clock, progress, size, k }: { clock: SharedValue<number>; progre
 }
 
 export function RippleFlower({ progress, size }: FlowerProps) {
-  const clock = useSharedValue(0);
-  useEffect(() => {
-    clock.set(withRepeat(withTiming(1, { duration: PERIOD, easing: Easing.linear }), -1, false));
-  }, [clock]);
   return (
     <FlowerCanvas size={size}>
       <Group>
         <Blur blur={size / 150} />
         {Array.from({ length: RINGS }, (_, k) => (
-          <Ring key={k} clock={clock} progress={progress} size={size} k={k} />
+          <Ring key={k} progress={progress} size={size} k={k} />
         ))}
       </Group>
     </FlowerCanvas>
   );
 }
 
-// Tide: a circle filling with a gently swaying wave, the water level is the breath.
+// Tide: water across the whole canvas (more than the screen), the level is the breath.
 // Plain worklet taking numbers: reading progress.value inside the derived value is what makes it update.
-function wave(p: number, shift: number, amp: number, c: number, R: number) {
+const HALF = 1.35; // canvas extent from the centre, in flower sizes: wider and taller than a phone screen
+
+function wave(p: number, shift: number, amp: number, c: number, size: number) {
   'worklet';
   const b = Skia.PathBuilder.Make();
-  const level = c + R - 2 * R * (0.06 + 0.88 * p);
-  b.moveTo(c - R, c + R + 4);
-  for (let s = 0; s <= 24; s++) {
-    const t = s / 24;
-    b.lineTo(c - R + 2 * R * t, level + Math.sin(t * Math.PI * 3 + p * 9 + shift) * R * amp);
+  const left = c - HALF * size;
+  const bottom = c + HALF * size;
+  const level = bottom - 2 * HALF * size * (0.04 + 0.92 * p);
+  b.moveTo(left, bottom);
+  for (let s = 0; s <= 32; s++) {
+    const t = s / 32;
+    b.lineTo(left + 2 * HALF * size * t, level + Math.sin(t * Math.PI * 4 + p * 9 + shift) * size * amp);
   }
-  b.lineTo(c + R, c + R + 4);
+  b.lineTo(c + HALF * size, bottom);
   b.close();
   return b.detach();
 }
 
 export function TideFlower({ progress, size }: FlowerProps) {
   const c = size / 2;
-  const R = size * 0.4;
-  const clip = Skia.PathBuilder.Make().addCircle(c, c, R).detach();
-  const back = useDerivedValue(() => wave(progress.value, 2, 0.05, c, R));
-  const front = useDerivedValue(() => wave(progress.value, 0, 0.04, c, R));
-  const colors = [mix(MINT, CYAN, 0.2), mix(MINT, CYAN, 0.9)];
+  const back = useDerivedValue(() => wave(progress.value, 2, 0.03, c, size));
+  const front = useDerivedValue(() => wave(progress.value, 0, 0.025, c, size));
+  const colors = [mix(MINT, CYAN, 0.1), mix(MINT, CYAN, 0.9)];
+  const start = vec(c, c - HALF * size);
+  const end = vec(c, c + HALF * size);
   return (
     <FlowerCanvas size={size}>
-      <Circle cx={c} cy={c} r={R} style="stroke" strokeWidth={size / 200} color={MINT} opacity={0.35} />
-      <Group clip={clip}>
-        <Path path={back} opacity={0.4}>
-          <LinearGradient start={vec(c, c - R)} end={vec(c, c + R)} colors={colors} />
-        </Path>
-        <Path path={front} opacity={0.65}>
-          <LinearGradient start={vec(c, c - R)} end={vec(c, c + R)} colors={colors} />
-        </Path>
-      </Group>
+      <Path path={back} opacity={0.4}>
+        <LinearGradient start={start} end={end} colors={colors} />
+      </Path>
+      <Path path={front} opacity={0.65}>
+        <LinearGradient start={start} end={end} colors={colors} />
+      </Path>
     </FlowerCanvas>
   );
 }
