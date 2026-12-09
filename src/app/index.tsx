@@ -1,98 +1,202 @@
+import Slider from '@react-native-community/slider';
+import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useSharedValue } from 'react-native-reanimated';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TYPES, defaultBpm, labelOf } from '@/breath/plan';
+import { TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
+import { runSession } from '@/breath/runSession';
+import { buildTimeline } from '@/breath/timeline';
 import { Flower } from '@/flower/Flower';
 import { loadSettings, saveSettings } from '@/settings';
-import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, STRENGTHS, type Settings } from '@/settingsCore';
+import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, STRENGTHS, type Settings, type Strength } from '@/settingsCore';
 
 const MINT = '#24dfb2';
+const KEEP = 'breathe';
+const LEAD_MS = 1500; // the flower closes to its dot while the settings fade away
+const EASE = Easing.inOut(Easing.quad);
+const STYLES: Record<Strength, Haptics.ImpactFeedbackStyle> = {
+  soft: Haptics.ImpactFeedbackStyle.Light,
+  medium: Haptics.ImpactFeedbackStyle.Medium,
+  strong: Haptics.ImpactFeedbackStyle.Heavy,
+};
 
-function Chips<T extends string | number>({ values, value, label, onPick }: {
-  values: T[]; value: T; label: (v: T) => string; onPick: (v: T) => void;
-}) {
+const clock = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function Row({ title, value, children }: { title: string; value: string; children: React.ReactNode }) {
   return (
-    <View style={s.row}>
-      {values.map((v) => {
-        const on = v === value;
-        return (
-          <Pressable key={String(v)} onPress={() => { Haptics.selectionAsync(); onPick(v); }}
-            style={[s.chip, on && s.chipOn]}>
-            <Text style={[s.chipText, on && s.chipTextOn]}>{label(v)}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={s.rowBox}>
+      <View style={s.rowHead}>
+        <Text style={s.h}>{title}</Text>
+        <Text style={s.v}>{value}</Text>
+      </View>
+      {children}
     </View>
   );
 }
 
+function Pick({ min, max, step, value, onChange }: {
+  min: number; max: number; step: number; value: number; onChange: (v: number) => void;
+}) {
+  return (
+    <Slider style={s.slider} minimumValue={min} maximumValue={max} step={step} value={value}
+      minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
+      onValueChange={(v) => { if (v !== value) { Haptics.selectionAsync(); onChange(v); } }} />
+  );
+}
+
 export default function Home() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const progress = useSharedValue(1);
+  const player = useAudioPlayer(require('../../assets/sounds/chime.wav'));
+  const progress = useSharedValue(1); // flower: 1 open, 0 dot
+  const run = useSharedValue(0); // 0 settings showing, 1 session showing
   const [st, setSt] = useState<Settings>(DEFAULTS);
   const [ready, setReady] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [label, setLabel] = useState('Get ready');
+  const [left, setLeft] = useState('');
+  const cancelRef = useRef<(() => void) | null>(null);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const backRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => { loadSettings().then((v) => { setSt(v); setReady(true); }); }, []);
+
   const change = (patch: Partial<Settings>) => {
     const next = { ...st, ...patch };
     setSt(next);
     saveSettings(next);
   };
-  const step = (d: number) => change({ bpm: Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round((st.bpm + d) * 2) / 2)) });
-  const start = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push({ pathname: '/session', params: {
-      minutes: String(st.minutes), bpm: String(st.bpm), type: st.type, strength: st.strength } });
+
+  const finish = () => {
+    cancelRef.current?.();
+    cancelRef.current = null;
+    if (tickRef.current) clearInterval(tickRef.current);
+    if (backRef.current) clearTimeout(backRef.current);
+    deactivateKeepAwake(KEEP);
+    progress.value = withTiming(1, { duration: 1600, easing: EASE });
+    run.value = withTiming(0, { duration: 1000 });
+    setRunning(false);
   };
+
+  const begin = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setAudioModeAsync({ playsInSilentMode: true });
+    activateKeepAwakeAsync(KEEP);
+    const { events, totalMs } = buildTimeline(st.type, st.bpm, st.minutes);
+    const phases = phasesOf(st.type, st.bpm);
+    const endAt = Date.now() + LEAD_MS + totalMs;
+    setRunning(true);
+    setLabel('Get ready');
+    setLeft(clock(totalMs));
+    run.value = withTiming(1, { duration: 1000 });
+    progress.value = withTiming(0, { duration: LEAD_MS, easing: EASE });
+    tickRef.current = setInterval(() => setLeft(clock(endAt - Date.now())), 500);
+
+    cancelRef.current = runSession(events, (e) => {
+      if (e.kind === 'tap') {
+        Haptics.impactAsync(STYLES[st.strength]);
+      } else if (e.kind === 'phase') {
+        if (e.phase === 'in') {
+          setLabel('Breathe in');
+          progress.value = withTiming(1, { duration: phases.inMs, easing: EASE });
+        } else if (e.phase === 'out') {
+          setLabel('Breathe out');
+          progress.value = withTiming(0, { duration: phases.outMs, easing: EASE });
+        } else {
+          setLabel('');
+        }
+      } else {
+        setLabel('Well done');
+        setLeft('');
+        player.seekTo(0);
+        player.play();
+        backRef.current = setTimeout(finish, 3200);
+      }
+    }, LEAD_MS);
+  };
+
+  // A locked or backgrounded phone would stall the taps, so end the session cleanly.
+  const runningRef = useRef(false);
+  useEffect(() => { runningRef.current = running; }, [running]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (a) => { if (a !== 'active' && runningRef.current) finish(); });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const settingsStyle = useAnimatedStyle(() => ({ opacity: 1 - run.value }));
+  const sessionStyle = useAnimatedStyle(() => ({ opacity: run.value }));
+
   if (!ready) return <View style={s.screen} />;
 
+  const size = Math.min(width * 0.92, height * 0.44);
+  const flowerTop = height * 0.395 - size / 2;
+  const textTop = flowerTop + size + 4;
+  const pad = 24;
+
   return (
-    <ScrollView style={s.screen} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, alignItems: 'center' }}>
-      <Pressable onPress={start} accessibilityRole="button" accessibilityLabel="Start breathing">
-        <Flower progress={progress} size={Math.min(width * 0.82, 360)} />
+    <View style={s.screen}>
+      <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
+        style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
+        <Flower progress={progress} size={size} />
       </Pressable>
-      <Text style={s.hint}>Tap the flower to begin</Text>
 
-      <View style={s.panel}>
-        <Text style={s.h}>DURATION</Text>
-        <Chips values={MINUTES} value={st.minutes} label={(v) => `${v} min`} onPick={(minutes) => change({ minutes })} />
+      <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, settingsStyle]}>
+        <Text style={s.hint}>Tap the flower to begin</Text>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, sessionStyle]}>
+        <Text style={s.label}>{label || ' '}</Text>
+        <Text style={s.left}>{left || ' '}</Text>
+      </Animated.View>
 
-        <Text style={s.h}>TYPE</Text>
-        <Chips values={TYPES} value={st.type} label={labelOf} onPick={(type) => change({ type, bpm: defaultBpm(type) })} />
+      <Animated.View pointerEvents={running ? 'none' : 'auto'}
+        style={[s.panel, { left: pad, right: pad, bottom: insets.bottom + 16 }, settingsStyle]}>
+        <Row title="DURATION" value={`${st.minutes} min`}>
+          <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
+            onChange={(i) => change({ minutes: MINUTES[i] })} />
+        </Row>
+        <Row title="BREATHS PER MINUTE" value={st.bpm.toFixed(1)}>
+          <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
+        </Row>
+        <Row title="TYPE" value={labelOf(st.type)}>
+          <Pick min={0} max={TYPES.length - 1} step={1} value={TYPES.indexOf(st.type)}
+            onChange={(i) => change({ type: TYPES[i], bpm: defaultBpm(TYPES[i]) })} />
+        </Row>
+        <Row title="TAP STRENGTH" value={st.strength[0].toUpperCase() + st.strength.slice(1)}>
+          <Pick min={0} max={STRENGTHS.length - 1} step={1} value={STRENGTHS.indexOf(st.strength)}
+            onChange={(i) => { change({ strength: STRENGTHS[i] }); Haptics.impactAsync(STYLES[STRENGTHS[i]]); }} />
+        </Row>
+      </Animated.View>
 
-        <Text style={s.h}>BREATHS PER MINUTE</Text>
-        <View style={s.stepper}>
-          <Pressable style={s.stepBtn} onPress={() => step(-0.5)} accessibilityLabel="Fewer breaths per minute"><Text style={s.stepText}>−</Text></Pressable>
-          <Text style={s.stepValue}>{st.bpm.toFixed(1)}</Text>
-          <Pressable style={s.stepBtn} onPress={() => step(0.5)} accessibilityLabel="More breaths per minute"><Text style={s.stepText}>+</Text></Pressable>
-        </View>
-
-        <Text style={s.h}>TAP STRENGTH</Text>
-        <Chips values={STRENGTHS} value={st.strength} label={(v) => v[0].toUpperCase() + v.slice(1)}
-          onPick={(strength) => { change({ strength }); Haptics.impactAsync(
-            strength === 'soft' ? Haptics.ImpactFeedbackStyle.Light : strength === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy); }} />
-      </View>
-    </ScrollView>
+      <Animated.View pointerEvents={running ? 'auto' : 'none'}
+        style={[s.center, { bottom: insets.bottom + 28 }, sessionStyle]}>
+        <Pressable onPress={finish} style={s.end} accessibilityRole="button" accessibilityLabel="End session">
+          <Text style={s.endText}>End</Text>
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
-  hint: { color: '#8e8e93', fontSize: 14, marginTop: 4 },
-  panel: { alignSelf: 'stretch', paddingHorizontal: 20, marginTop: 8 },
-  h: { color: '#8e8e93', fontSize: 12, fontWeight: '600', letterSpacing: 0.6, marginTop: 20, marginBottom: 8 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingVertical: 11, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#1c1c1e' },
-  chipOn: { backgroundColor: MINT },
-  chipText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
-  chipTextOn: { color: '#000' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  stepBtn: { width: 52, height: 44, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
-  stepText: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
-  stepValue: { color: '#f5f5f7', fontSize: 22, fontWeight: '600', minWidth: 56, textAlign: 'center' },
+  center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  hint: { color: '#8e8e93', fontSize: 14 },
+  label: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
+  left: { color: '#8e8e93', fontSize: 15, marginTop: 4, fontVariant: ['tabular-nums'] },
+  panel: { position: 'absolute' },
+  rowBox: { marginTop: 6 },
+  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
+  v: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
+  slider: { width: '100%', height: 32 },
+  end: { paddingVertical: 10, paddingHorizontal: 30, borderRadius: 14, backgroundColor: '#1c1c1e' },
+  endText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
 });

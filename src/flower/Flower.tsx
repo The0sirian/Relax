@@ -11,9 +11,9 @@ const CLOSED = 0.18; // petal size when closed, as a share of open: a small brig
 // progress 0 = small closed dot, 1 = fully open. The petals twist 60 degrees on the way,
 // like the Apple Watch Breathe flower.
 function usePetal(progress: SharedValue<number>, size: number, i: number) {
-  const k = size / 1000;
-  const cx = useDerivedValue(() => 500 * k + PETALS[i].x * k * progress.value);
-  const cy = useDerivedValue(() => 500 * k + PETALS[i].y * k * progress.value);
+  const k = size / 700; // the open flower (about 590 wide) fills most of the box
+  const cx = useDerivedValue(() => size / 2 + PETALS[i].x * k * progress.value);
+  const cy = useDerivedValue(() => size / 2 + PETALS[i].y * k * progress.value);
   const r = useDerivedValue(() => PETAL_RADIUS * k * (CLOSED + (1 - CLOSED) * progress.value));
   const start = useDerivedValue(() => vec(cx.value, cy.value - r.value));
   const end = useDerivedValue(() => vec(cx.value, cy.value + r.value));
