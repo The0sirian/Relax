@@ -10,7 +10,8 @@
     "backgroundColor": "#000000",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.theosirian.breathe"
+      "bundleIdentifier": "com.theosirian.breathe",
+      "icon": "./assets/Breathe-Mint.icon"
     },
     "plugins": [
       "expo-router",
@@ -23,7 +24,8 @@
         }
       ],
       "expo-audio",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-asset"
     ]
   }
 }

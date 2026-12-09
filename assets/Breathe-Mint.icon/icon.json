@@ -1,0 +1,153 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.04700,0.04700,0.05300,1.00000",
+      "srgb:0.04750,0.04750,0.05250,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 1
+      }
+    }
+  },
+  "groups" : [
+    {
+      "blend-mode" : "normal",
+      "blur-material" : null,
+      "hidden" : false,
+      "layers" : [
+        {
+          "blend-mode" : "screen",
+          "fill" : "automatic",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Rings6.svg",
+          "name" : "Rings6",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.3824,
+            "translation-in-points" : [
+              0,
+              40.96
+            ]
+          }
+        },
+        {
+          "blend-mode" : "screen",
+          "fill" : "automatic",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Rings5.svg",
+          "name" : "Rings5",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.3824,
+            "translation-in-points" : [
+              0,
+              40.96
+            ]
+          }
+        },
+        {
+          "blend-mode" : "screen",
+          "fill" : "automatic",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "rings4.svg",
+          "name" : "rings4",
+          "opacity" : 0.8,
+          "position" : {
+            "scale" : 1.3824,
+            "translation-in-points" : [
+              0,
+              40.96
+            ]
+          }
+        },
+        {
+          "blend-mode" : "screen",
+          "fill" : "automatic",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Rings3.svg",
+          "name" : "Rings3",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.3824,
+            "translation-in-points" : [
+              0,
+              40.96
+            ]
+          }
+        },
+        {
+          "blend-mode" : "screen",
+          "fill" : "automatic",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "rings1.svg",
+          "name" : "rings1",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.3824,
+            "translation-in-points" : [
+              0,
+              40.96
+            ]
+          }
+        },
+        {
+          "blend-mode" : "screen",
+          "fill" : "automatic",
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "rings2.svg",
+          "name" : "rings2",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1.3824,
+            "translation-in-points" : [
+              0,
+              40.96
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Group 1",
+      "opacity" : 1,
+      "position" : {
+        "scale" : 1,
+        "translation-in-points" : [
+          0,
+          0
+        ]
+      },
+      "refractivity" : {
+        "depth" : 0,
+        "enabled" : false,
+        "strength" : 0.5
+      },
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
