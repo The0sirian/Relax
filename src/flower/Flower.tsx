@@ -1,6 +1,7 @@
 import { Blur, Canvas, Circle, Group, LinearGradient, vec } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
+import { mix } from './colors';
 import { PETAL_RADIUS, PETALS } from './petals';
 
 const LIGHT = '#24dfb2';
@@ -22,9 +23,12 @@ function usePetal(progress: SharedValue<number>, size: number, i: number) {
 
 function Petal({ progress, size, i }: { progress: SharedValue<number>; size: number; i: number }) {
   const { cx, cy, r, start, end } = usePetal(progress, size, i);
+  // Each petal leans a little toward cyan the further right it sits, so the colours vary mint to cyan.
+  const t = (PETALS[i].x + 150) / 300;
+  const colors = [mix(LIGHT, '#24c8ea', t), mix(DARK, '#2890bc', t)];
   return (
     <Circle cx={cx} cy={cy} r={r} opacity={0.7} blendMode="screen">
-      <LinearGradient start={start} end={end} colors={[LIGHT, DARK]} />
+      <LinearGradient start={start} end={end} colors={colors} />
     </Circle>
   );
 }

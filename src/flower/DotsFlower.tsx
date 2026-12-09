@@ -1,6 +1,7 @@
 import { Blur, Canvas, Group, Path, Skia, vec } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
+import { AuroraBlobs, useShrinkGlow } from './Aurora';
 import type { FlowerProps } from './Flower';
 
 const N = 130;
@@ -30,15 +31,28 @@ export function DotsFlower({ progress, twist, size }: FlowerProps) {
   const inner = useDots(progress, size, 0, 50, 0.007, 0.014);
   const middle = useDots(progress, size, 50, 90, 0.016, 0.022);
   const outer = useDots(progress, size, 90, N, 0.026, 0.04);
+  const dir = useShrinkGlow(progress);
   return (
     <Canvas style={{ width: size, height: size }}>
       <Group transform={turn} origin={vec(c, c)}>
-        <Group opacity={0.5}>
-          <Blur blur={size / 70} />
+        <AuroraBlobs progress={progress} size={size} dir={dir} />
+        <Group opacity={0.45}>
+          <Blur blur={size / 16} />
+          <Path path={middle} color="#4fb8ff" />
           <Path path={outer} color="#35a2ff" />
         </Group>
-        <Path path={middle} color="#7fd6ff" opacity={0.8} />
-        <Path path={inner} color="#bdeeff" opacity={0.95} />
+        <Group opacity={0.5}>
+          <Blur blur={size / 38} />
+          <Path path={outer} color="#35a2ff" />
+        </Group>
+        <Group opacity={0.75}>
+          <Blur blur={size / 100} />
+          <Path path={middle} color="#7fd6ff" />
+        </Group>
+        <Group opacity={0.9}>
+          <Blur blur={size / 220} />
+          <Path path={inner} color="#bdeeff" />
+        </Group>
       </Group>
     </Canvas>
   );

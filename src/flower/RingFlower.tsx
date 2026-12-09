@@ -1,6 +1,7 @@
 import { Canvas, Circle, Group, vec } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 
+import { mix } from './colors';
 import type { FlowerProps } from './Flower';
 
 const N = 12;
@@ -13,7 +14,9 @@ function RingPetal({ progress, size, i }: Pick<FlowerProps, 'progress' | 'size'>
   const cx = useDerivedValue(() => size / 2 + Math.cos(a) * R * 0.9 * progress.value);
   const cy = useDerivedValue(() => size / 2 + Math.sin(a) * R * 0.9 * progress.value);
   const r = useDerivedValue(() => R * (CLOSED + (1 - CLOSED) * progress.value));
-  return <Circle cx={cx} cy={cy} r={r} color="#00c8d8" opacity={0.42} blendMode="screen" />;
+  // Colour drifts smoothly around the ring from cyan on one side to mint on the other.
+  const color = mix('#1fe0b0', '#00c8e8', (1 + Math.cos(a)) / 2);
+  return <Circle cx={cx} cy={cy} r={r} color={color} opacity={0.42} blendMode="screen" />;
 }
 
 export function RingFlower({ progress, twist, size }: FlowerProps) {
