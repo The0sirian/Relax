@@ -21,7 +21,7 @@ import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings } from '@/settingsCo
 const MINT = '#24dfb2';
 const KEEP = 'breathe';
 const CLOSE_MS = 4500; // the flower slowly closes to its dot while the settings fade away
-const LEAD_MS = CLOSE_MS + 4000; // then 4 s of stillness before the first breath
+const LEAD_MS = CLOSE_MS + 3000; // then 3 s of stillness before the first breath
 const EASE = Easing.inOut(Easing.sin); // soft at both ends, no sharp acceleration
 
 // Waiting to be tapped, the flower breathes slowly by itself.
