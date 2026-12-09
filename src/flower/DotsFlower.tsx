@@ -1,8 +1,9 @@
-import { Blur, Canvas, Group, Path, Skia, vec } from '@shopify/react-native-skia';
+import { Blur, Group, Path, Skia, vec } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 import { AuroraBlobs, useShrinkGlow } from './Aurora';
 import type { FlowerProps } from './Flower';
+import { FlowerCanvas } from './FlowerCanvas';
 
 const N = 130;
 const GOLDEN = 2.399963; // radians, the angle that packs sunflower seeds evenly
@@ -33,7 +34,7 @@ export function DotsFlower({ progress, twist, size }: FlowerProps) {
   const outer = useDots(progress, size, 90, N, 0.026, 0.04);
   const dir = useShrinkGlow(progress);
   return (
-    <Canvas style={{ width: size, height: size }}>
+    <FlowerCanvas size={size}>
       <Group transform={turn} origin={vec(c, c)}>
         <AuroraBlobs progress={progress} size={size} dir={dir} />
         <Group opacity={0.45}>
@@ -54,6 +55,6 @@ export function DotsFlower({ progress, twist, size }: FlowerProps) {
           <Path path={inner} color="#bdeeff" />
         </Group>
       </Group>
-    </Canvas>
+    </FlowerCanvas>
   );
 }

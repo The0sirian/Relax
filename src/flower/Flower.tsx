@@ -1,7 +1,8 @@
-import { Blur, Canvas, Circle, Group, LinearGradient, vec } from '@shopify/react-native-skia';
+import { Blur, Circle, Group, LinearGradient, vec } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 import { mix } from './colors';
+import { FlowerCanvas } from './FlowerCanvas';
 import { PETAL_RADIUS, PETALS } from './petals';
 
 const LIGHT = '#24dfb2';
@@ -47,7 +48,7 @@ export function Flower({ progress, twist, size }: FlowerProps) {
   const turn = useDerivedValue(() => [{ rotate: (1 - progress.value) * twist.value * (Math.PI / 3) }]);
   const glow = useDerivedValue(() => 0.1 + 0.2 * progress.value);
   return (
-    <Canvas style={{ width: size, height: size }}>
+    <FlowerCanvas size={size}>
       <Group transform={turn} origin={vec(c, c)}>
         <Group opacity={glow} blendMode="screen">
           <Blur blur={size / 30} />
@@ -59,6 +60,6 @@ export function Flower({ progress, twist, size }: FlowerProps) {
           <Petal key={i} progress={progress} size={size} i={i} />
         ))}
       </Group>
-    </Canvas>
+    </FlowerCanvas>
   );
 }

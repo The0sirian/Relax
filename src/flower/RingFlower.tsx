@@ -1,8 +1,9 @@
-import { Canvas, Circle, Group, vec } from '@shopify/react-native-skia';
+import { Circle, Group, vec } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 
 import { mix } from './colors';
 import type { FlowerProps } from './Flower';
+import { FlowerCanvas } from './FlowerCanvas';
 
 const N = 12;
 const CLOSED = 0.18;
@@ -23,12 +24,12 @@ export function RingFlower({ progress, twist, size }: FlowerProps) {
   const c = size / 2;
   const turn = useDerivedValue(() => [{ rotate: (1 - progress.value) * twist.value * (Math.PI / 6) }]);
   return (
-    <Canvas style={{ width: size, height: size }}>
+    <FlowerCanvas size={size}>
       <Group transform={turn} origin={vec(c, c)}>
         {Array.from({ length: N }, (_, i) => (
           <RingPetal key={i} progress={progress} size={size} i={i} />
         ))}
       </Group>
-    </Canvas>
+    </FlowerCanvas>
   );
 }

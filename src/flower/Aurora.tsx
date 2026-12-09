@@ -4,9 +4,9 @@ import {
 } from 'react-native-reanimated';
 
 const AURORA = [
-  { color: '#7dffa0', angle: 3.4 }, // green, left
-  { color: '#f4ff7a', angle: 5.6 }, // yellow, right
-  { color: '#9a6bff', angle: 1.6 }, // violet, below
+  { color: '#6dffd4', angle: 3.4 }, // mint, left
+  { color: '#5ad8ff', angle: 5.6 }, // cyan, right
+  { color: '#6f8cff', angle: 1.6 }, // soft blue, below
 ];
 const FADE_MS = 3200; // slow in, slow out
 

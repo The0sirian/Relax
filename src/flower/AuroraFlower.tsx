@@ -1,8 +1,9 @@
-import { Blur, Canvas, Circle, Group, vec } from '@shopify/react-native-skia';
+import { Blur, Circle, Group, vec } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 
 import { AuroraBlobs, useShrinkGlow } from './Aurora';
 import type { FlowerProps } from './Flower';
+import { FlowerCanvas } from './FlowerCanvas';
 
 const N = 12;
 const CLOSED = 0.2;
@@ -25,7 +26,7 @@ export function AuroraFlower({ progress, twist, size }: FlowerProps) {
   const turn = useDerivedValue(() => [{ rotate: (1 - progress.value) * twist.value * (Math.PI / 6) }]);
   const idx = Array.from({ length: N }, (_, i) => i);
   return (
-    <Canvas style={{ width: size, height: size }}>
+    <FlowerCanvas size={size}>
       <Group transform={turn} origin={vec(c, c)}>
         <AuroraBlobs progress={progress} size={size} dir={dir} />
         <Group>
@@ -41,6 +42,6 @@ export function AuroraFlower({ progress, twist, size }: FlowerProps) {
           ))}
         </Group>
       </Group>
-    </Canvas>
+    </FlowerCanvas>
   );
 }
