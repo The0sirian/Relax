@@ -2,9 +2,12 @@ import Slider from '@react-native-community/slider';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
@@ -12,7 +15,7 @@ import { runSession } from '@/breath/runSession';
 import { buildTimeline } from '@/breath/timeline';
 import { Flower } from '@/flower/Flower';
 import { loadSettings, saveSettings } from '@/settings';
-import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, STRENGTHS, type Settings, type Strength } from '@/settingsCore';
+import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, type Strength } from '@/settingsCore';
 
 const MINT = '#24dfb2';
 const KEEP = 'breathe';
@@ -24,6 +27,10 @@ const STYLES: Record<Strength, Haptics.ImpactFeedbackStyle> = {
   medium: Haptics.ImpactFeedbackStyle.Medium,
   strong: Haptics.ImpactFeedbackStyle.Heavy,
 };
+
+// Waiting to be tapped, the flower breathes slowly by itself.
+const idle = () =>
+  withRepeat(withSequence(withTiming(0.8, { duration: 4500, easing: EASE }), withTiming(1, { duration: 4500, easing: EASE })), -1);
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -67,7 +74,10 @@ export default function Home() {
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const backRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { loadSettings().then((v) => { setSt(v); setReady(true); }); }, []);
+  // Reload on focus: the tap strength is changed on the Settings screen.
+  useFocusEffect(useCallback(() => { loadSettings().then((v) => { setSt(v); setReady(true); }); }, []));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) progress.set(idle()); }, [ready]);
 
   const change = (patch: Partial<Settings>) => {
     const next = { ...st, ...patch };
@@ -81,7 +91,7 @@ export default function Home() {
     if (tickRef.current) clearInterval(tickRef.current);
     if (backRef.current) clearTimeout(backRef.current);
     deactivateKeepAwake(KEEP);
-    progress.value = withTiming(1, { duration: 1600, easing: EASE });
+    progress.set(withSequence(withTiming(1, { duration: 1600, easing: EASE }), idle()));
     run.value = withTiming(0, { duration: 1000 });
     setRunning(false);
   };
@@ -97,7 +107,7 @@ export default function Home() {
     setLabel('Get ready');
     setLeft(clock(totalMs));
     run.value = withTiming(1, { duration: 1000 });
-    progress.value = withTiming(0, { duration: CLOSE_MS, easing: EASE });
+    progress.set(withTiming(0, { duration: CLOSE_MS, easing: EASE }));
     tickRef.current = setInterval(() => setLeft(clock(endAt - Date.now())), 500);
 
     cancelRef.current = runSession(events, (e) => {
@@ -106,10 +116,10 @@ export default function Home() {
       } else if (e.kind === 'phase') {
         if (e.phase === 'in') {
           setLabel('Breathe in');
-          progress.value = withTiming(1, { duration: phases.inMs, easing: EASE });
+          progress.set(withTiming(1, { duration: phases.inMs, easing: EASE }));
         } else if (e.phase === 'out') {
           setLabel('Breathe out');
-          progress.value = withTiming(0, { duration: phases.outMs, easing: EASE });
+          progress.set(withTiming(0, { duration: phases.outMs, easing: EASE }));
         } else {
           setLabel('');
         }
@@ -159,25 +169,29 @@ export default function Home() {
 
       <Animated.View pointerEvents={running ? 'none' : 'auto'}
         style={[s.panel, { left: pad, right: pad, bottom: insets.bottom + 16 }, settingsStyle]}>
-        <View style={s.pair}>
-          <Row title="DURATION" value={`${st.minutes} min`}>
-            <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
-              onChange={(i) => change({ minutes: MINUTES[i] })} />
-          </Row>
-          <Row title="BREATHS / MIN" value={st.bpm.toFixed(1)}>
-            <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
-          </Row>
+        <Row title="DURATION" value={`${st.minutes} min`}>
+          <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
+            onChange={(i) => change({ minutes: MINUTES[i] })} />
+        </Row>
+        <Row title="BREATHS PER MINUTE" value={st.bpm.toFixed(1)}>
+          <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
+        </Row>
+        <Text style={[s.h, { marginTop: 14, marginBottom: 8 }]}>TYPE</Text>
+        <View style={s.types}>
+          {TYPES.map((t) => (
+            <Pressable key={t} onPress={() => { Haptics.selectionAsync(); change({ type: t, bpm: defaultBpm(t) }); }}
+              style={[s.type, t === st.type && s.typeOn]}>
+              <Text style={[s.typeText, t === st.type && s.typeTextOn]}>{labelOf(t)}</Text>
+            </Pressable>
+          ))}
         </View>
-        <View style={s.pair}>
-          <Row title="TYPE" value={labelOf(st.type)}>
-            <Pick min={0} max={TYPES.length - 1} step={1} value={TYPES.indexOf(st.type)}
-              onChange={(i) => change({ type: TYPES[i], bpm: defaultBpm(TYPES[i]) })} />
-          </Row>
-          <Row title="TAPS" value={st.strength[0].toUpperCase() + st.strength.slice(1)}>
-            <Pick min={0} max={STRENGTHS.length - 1} step={1} value={STRENGTHS.indexOf(st.strength)}
-              onChange={(i) => { change({ strength: STRENGTHS[i] }); Haptics.impactAsync(STYLES[STRENGTHS[i]]); }} />
-          </Row>
-        </View>
+      </Animated.View>
+
+      <Animated.View pointerEvents={running ? 'none' : 'auto'}
+        style={[s.gear, { top: insets.top + 8 }, settingsStyle]}>
+        <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button">
+          <Text style={s.gearText}>Settings</Text>
+        </Pressable>
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'auto' : 'none'}
@@ -197,8 +211,14 @@ const s = StyleSheet.create({
   label: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   left: { color: '#8e8e93', fontSize: 15, marginTop: 4, fontVariant: ['tabular-nums'] },
   panel: { position: 'absolute' },
-  pair: { flexDirection: 'row', gap: 22 },
-  rowBox: { flex: 1, marginTop: 10 },
+  rowBox: { marginTop: 10 },
+  types: { flexDirection: 'row', gap: 8 },
+  type: { flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
+  typeOn: { backgroundColor: MINT },
+  typeText: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
+  typeTextOn: { color: '#000' },
+  gear: { position: 'absolute', right: 24 },
+  gearText: { color: '#8e8e93', fontSize: 15 },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
   v: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
