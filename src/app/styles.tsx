@@ -5,7 +5,6 @@ import { Easing, useSharedValue, withRepeat, withTiming } from 'react-native-rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuroraFlower } from '@/flower/AuroraFlower';
-import { DotsFlower } from '@/flower/DotsFlower';
 import { Flower } from '@/flower/Flower';
 import { RingFlower } from '@/flower/RingFlower';
 
@@ -13,7 +12,6 @@ const MINT = '#24dfb2';
 const STYLES = [
   { name: 'Petals', Comp: Flower },
   { name: 'Rings', Comp: RingFlower },
-  { name: 'Dots', Comp: DotsFlower },
   { name: 'Aurora', Comp: AuroraFlower },
 ];
 
