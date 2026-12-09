@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuroraFlower } from '@/flower/AuroraFlower';
 import { Flower } from '@/flower/Flower';
+import { LotusFlower, OrbFlower, RippleFlower, StardustFlower, TideFlower } from '@/flower/MoreFlowers';
 import { RingFlower } from '@/flower/RingFlower';
 
 const MINT = '#24dfb2';
@@ -13,6 +14,11 @@ const STYLES = [
   { name: 'Petals', Comp: Flower },
   { name: 'Rings', Comp: RingFlower },
   { name: 'Aurora', Comp: AuroraFlower },
+  { name: 'Orb', Comp: OrbFlower },
+  { name: 'Ripples', Comp: RippleFlower },
+  { name: 'Stardust', Comp: StardustFlower },
+  { name: 'Tide', Comp: TideFlower },
+  { name: 'Lotus', Comp: LotusFlower },
 ];
 
 // Test screen: every style breathes in and out on a loop, with the twist on as in a session.
@@ -57,8 +63,8 @@ const s = StyleSheet.create({
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   done: { color: MINT, fontSize: 17, fontWeight: '600' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', gap: 8 },
-  btn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  btn: { flexBasis: '23%', flexGrow: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   btnOn: { backgroundColor: MINT },
   btnText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
   btnTextOn: { color: '#000' },
