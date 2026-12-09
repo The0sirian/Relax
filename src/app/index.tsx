@@ -153,7 +153,7 @@ export default function Home() {
     <View style={s.screen}>
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
         style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
-        <Flower progress={progress} size={size} />
+        <Flower progress={progress} twist={run} size={size} />
       </Pressable>
 
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, settingsStyle]}>
