@@ -29,7 +29,6 @@ export default function FlowerStyles() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const Comp = FLOWER[pick];
   return (
     <View style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
       <View style={s.bar}>
@@ -39,7 +38,15 @@ export default function FlowerStyles() {
         </Pressable>
       </View>
       <View style={s.stage}>
-        <Comp key={pick} progress={progress} twist={twist} size={Math.min(width * 0.95, 420)} />
+        {/* All stay mounted: a Skia canvas mounted on switch sometimes stayed blank (Cloud). */}
+        {FLOWERS.map((f) => {
+          const Comp = FLOWER[f];
+          return (
+            <View key={f} style={[s.layer, { opacity: f === pick ? 1 : 0 }]} pointerEvents="none">
+              <Comp progress={progress} twist={twist} size={Math.min(width * 0.95, 420)} />
+            </View>
+          );
+        })}
       </View>
       <View style={s.row}>
         {FLOWERS.map((f) => (
@@ -58,6 +65,7 @@ const s = StyleSheet.create({
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   done: { color: MINT, fontSize: 17, fontWeight: '600' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  layer: { position: 'absolute' },
   row: { flexDirection: 'row', gap: 6 },
   btn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   btnOn: { backgroundColor: MINT },
