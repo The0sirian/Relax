@@ -14,10 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type BreathType, TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
 import { runSession } from '@/breath/runSession';
 import { buildTimeline } from '@/breath/timeline';
-import { FLOWER } from '@/flower/styles';
 import { IMPACT } from '@/impact';
 import { cached, loadSettings, saveSettings } from '@/settings';
-import { handoff, useTakeOver } from '@/handoff';
+import { progress, twist as run } from '@/art';
 import { TopBar } from '@/TopBar';
 import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, flowerName } from '@/settingsCore';
 
@@ -63,11 +62,8 @@ export default function Home() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const player = useAudioPlayer(require('../../assets/sounds/chime.wav'));
-  const progress = useSharedValue(IDLE_LOW); // flower: 1 open, 0 dot; idle breathing starts at its low point
-  const run = useSharedValue(0); // 0 settings showing, 1 session showing
   const [st, setSt] = useState<Settings>(cached ?? DEFAULTS);
   const [ready, setReady] = useState(cached !== null);
-  useTakeOver();
   const shown = useSharedValue(0); // the controls fade in once the start screen has handed over
   useEffect(() => { shown.set(withTiming(1, { duration: 500, easing: EASE })); }, [shown]);
   const [running, setRunning] = useState(false);
@@ -80,7 +76,7 @@ export default function Home() {
   // Reload on focus: the tap strength is changed on the Settings screen.
   useFocusEffect(useCallback(() => { loadSettings().then((v) => { setSt(v); setReady(true); }); }, []));
   // Ease to the low point first: idle() swings between wherever it starts and open, so started near open it barely moves.
-  useEffect(() => { if (ready) progress.set(withSequence(withTiming(IDLE_LOW, { duration: 1200, easing: EASE }), idle())); }, [ready, progress]);
+  useEffect(() => { if (ready) progress.set(withSequence(withTiming(IDLE_LOW, { duration: 1200, easing: EASE }), idle())); }, [ready]);
 
   const change = (patch: Partial<Settings>) => {
     const next = { ...st, ...patch };
@@ -103,9 +99,7 @@ export default function Home() {
   const goHome = () => {
     shown.set(withTiming(0, { duration: 350, easing: EASE }));
     progress.set(withTiming(IDLE_LOW, { duration: 350, easing: EASE }));
-    // the start screen's flower reappears under ours just before we leave
-    setTimeout(() => handoff.set(1), 360);
-    setTimeout(() => router.back(), 430);
+    setTimeout(() => router.back(), 360);
   };
 
   const begin = () => {
@@ -153,7 +147,6 @@ export default function Home() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (a) => { if (a !== 'active' && runningRef.current) finish(); });
     return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const settingsStyle = useAnimatedStyle(() => ({ opacity: (1 - run.value) * shown.value }));
@@ -163,7 +156,6 @@ export default function Home() {
 
   if (!ready) return <View style={s.screen} />;
 
-  const Comp = FLOWER[st.flower];
   const size = Math.min(width * 0.92, height * 0.44);
   const flowerTop = height * 0.395 - size / 2;
   const textTop = flowerTop + size + 4;
@@ -174,9 +166,7 @@ export default function Home() {
       {/* Clock, wifi and battery fade away for the session. */}
       <StatusBar style="light" hidden={running} animated hideTransitionAnimation="fade" />
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
-        style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
-        <Comp key={st.flower} progress={progress} twist={run} size={size} />
-      </Pressable>
+        style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2, width: size, height: size }} />
 
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, idleStyle]}>
         <Text style={s.hint}>Touch {flowerName(st.flower)} to start</Text>

@@ -8,8 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
 import { FLOWER } from '@/flower/styles';
-import { handoff } from '@/handoff';
-import { loadSettings } from '@/settings';
+import { progress, twist } from '@/art';
+import { loadSettings, onSettings } from '@/settings';
 import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
 import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
@@ -36,22 +36,20 @@ export default function Home() {
   const m = useSharedValue(0); // 0 tile, 1 full screen
   const veil = useSharedValue(0); // the growing box stays invisible until its drawing is ready
   const [spots, setSpots] = useState<Partial<Record<App, Rect>>>({});
-  const progress = useSharedValue(0.7);
-  const twist = useSharedValue(0);
+  useEffect(() => onSettings((v) => setFlower(v.flower)), []);
   const boxes = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null) };
   const icons = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null) };
 
   const breatheIdle = useCallback(() => {
     progress.set(withSequence(withTiming(0.7, { duration: 600, easing: EASE }),
       withRepeat(withTiming(1, { duration: 4500, easing: EASE }), -1, true)));
-  }, [progress]);
+  }, []);
   useEffect(breatheIdle, [breatheIdle]);
 
   // Coming back: shrink the screen into its box again.
   useFocusEffect(useCallback(() => {
     loadSettings().then((v) => setFlower(v.flower));
     if (!morphRef.current) return;
-    handoff.set(1);
     m.set(withTiming(0, { duration: OPEN_MS, easing: EASE }));
     const t = setTimeout(() => { veil.set(0); morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, OPEN_MS);
     return () => clearTimeout(t);
@@ -66,7 +64,6 @@ export default function Home() {
     // A new canvas needs a few frames to draw; showing it sooner made the icon blink.
     await new Promise((done) => setTimeout(done, 100));
     veil.set(1);
-    handoff.set(1);
     progress.set(withTiming(0.7, { duration: OPEN_MS, easing: EASE })); // where Breathe starts
     m.set(withTiming(1, { duration: OPEN_MS, easing: EASE }));
     setTimeout(() => router.push(`/${app}`), OPEN_MS);
@@ -97,8 +94,7 @@ export default function Home() {
     top: -interpolate(m.value, [0, 1], [morph.box.y, 0]) - 1,
   }) : {});
   const leaving = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - m.value * 2) }));
-  const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) * handoff.value }));
-  const handed = useAnimatedStyle(() => ({ opacity: handoff.value }));
+  const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) }));
   const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
   const flying = useAnimatedStyle(() => {
     if (!morph) return {};
@@ -141,6 +137,7 @@ export default function Home() {
         {tile('thunderspace', 'Thunderspace',
           <View style={{ width: bolt, height: bolt }}><Bolt size={bolt} /></View>)}
       </Animated.View>
+      {/* The sub-app's own texts lie exactly over the ones in here. */}
       {morph && (
         <Animated.View style={[StyleSheet.absoluteFill, veiled]} pointerEvents="none">
           <Animated.View pointerEvents="none" style={[s.abs, s.sheet, sheet]}>
@@ -161,7 +158,7 @@ export default function Home() {
               )}
             </Animated.View>
           </Animated.View>
-          <Animated.View pointerEvents="none" style={[s.abs, flying, handed]}>
+          <Animated.View pointerEvents="none" style={[s.abs, flying]}>
             {morph.app === 'breathe'
               ? <Comp progress={progress} twist={twist} size={target.breathe} />
               : <Bolt size={target.thunderspace} />}

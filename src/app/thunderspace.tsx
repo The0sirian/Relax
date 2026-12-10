@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Bolt } from '@/Bolt';
-import { handoff, useTakeOver } from '@/handoff';
 import { TopBar } from '@/TopBar';
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -19,7 +17,6 @@ export default function Thunderspace() {
   const clap1 = useAudioPlayer(require('../../assets/sounds/thunder1.mp3'));
   const clap2 = useAudioPlayer(require('../../assets/sounds/thunder2.mp3'));
   const clap3 = useAudioPlayer(require('../../assets/sounds/thunder3.mp3'));
-  useTakeOver();
 
   useEffect(() => {
     if (!playing) return;
@@ -48,18 +45,16 @@ export default function Thunderspace() {
 
   const goHome = () => {
     setPlaying(false);
-    handoff.set(1);
-    setTimeout(() => router.back(), 60);
+    router.back();
   };
 
   return (
     <View style={s.screen}>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={goHome} /></View>
       <View style={[s.center, { top: height * 0.395 - 48 }]}>
+        {/* the bolt itself is drawn by the start screen underneath */}
         <Pressable onPress={() => setPlaying((p) => !p)} style={s.bolt} accessibilityRole="button"
-          accessibilityLabel={playing ? 'Stop rain and thunder' : 'Start rain and thunder'}>
-          <Bolt size={96} />
-        </Pressable>
+          accessibilityLabel={playing ? 'Stop rain and thunder' : 'Start rain and thunder'} />
         <Text style={s.title}>Thunderspace</Text>
         <Text style={s.note}>Touch the bolt to {playing ? 'stop' : 'start'}</Text>
       </View>

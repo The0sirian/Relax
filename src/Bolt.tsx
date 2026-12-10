@@ -1,10 +1,11 @@
-import { Blur, Canvas, Group, LinearGradient, Path, vec } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Group, LinearGradient, Path, vec } from '@shopify/react-native-skia';
 import { useEffect } from 'react';
 import { useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
-const SHAPE = 'M14 1 L4 14 L11 14 L9 23 L20 9 L13 9 Z';
+// Corners of the bolt on a 24 x 24 grid. Scaled here, not with a transform, so blur sizes stay in real points.
+const POINTS = [[14, 1], [4, 14], [11, 14], [9, 23], [20, 9], [13, 9]];
 
-// One bolt, shaded mint to blue and glowing like the flower, with two soft flickers every few seconds.
+// Soft and glowing like the flower, with two gentle flickers every few seconds.
 export function Bolt({ size }: { size: number }) {
   const flash = useSharedValue(0);
   useEffect(() => {
@@ -15,28 +16,24 @@ export function Bolt({ size }: { size: number }) {
       withTiming(0, { duration: 1100 }),
     ), -1));
   }, [flash]);
-  const halo = useDerivedValue(() => 0.5 + 0.5 * flash.value);
+  const wide = useDerivedValue(() => 0.45 + 0.55 * flash.value);
   const body = useDerivedValue(() => 0.85 + 0.15 * flash.value);
   const pad = size * 0.6;
-  const place = [{ translateX: pad }, { translateY: pad }, { scale: size / 24 }];
+  const path = `M ${POINTS.map(([x, y]) => `${pad + (x * size) / 24} ${pad + (y * size) / 24}`).join(' L ')} Z`;
   return (
     <Canvas style={{ width: size + 2 * pad, height: size + 2 * pad, margin: -pad }} pointerEvents="none">
-      {/* the glow: a blurred copy underneath, the same way the flower does it */}
-      <Group opacity={halo}>
-        <Blur blur={size / 9} />
-        <Group transform={place}>
-          <Path path={SHAPE}>
-            <LinearGradient start={vec(4, 12)} end={vec(20, 12)} colors={['#6ff0d6', '#24c8ea']} />
-          </Path>
-        </Group>
-      </Group>
-      <Group transform={place} opacity={body}>
-        <Path path={SHAPE}>
-          <LinearGradient start={vec(4, 12)} end={vec(20, 12)} colors={['#3fd8ac', '#3394c0']} />
+      <Group opacity={wide}>
+        <Path path={path} color="#6ff0d6">
+          <BlurMask blur={size / 7} style="normal" />
         </Path>
-        {/* pale light in the middle, like where the petals overlap */}
-        <Path path={SHAPE} blendMode="screen">
-          <LinearGradient start={vec(12, 1)} end={vec(12, 23)} colors={['#00000000', '#7fd8d0', '#00000000']} />
+      </Group>
+      <Path path={path} color="#6ff0d6" opacity={0.7}>
+        <BlurMask blur={size / 22} style="normal" />
+      </Path>
+      <Group opacity={body}>
+        <Path path={path}>
+          <LinearGradient start={vec(pad, pad)} end={vec(pad + size, pad + size)} colors={['#7ae8d2', '#5cd0d4']} />
+          <BlurMask blur={size / 120} style="normal" />
         </Path>
       </Group>
     </Canvas>
