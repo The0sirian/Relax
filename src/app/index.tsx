@@ -34,6 +34,8 @@ export default function Home() {
   const morphRef = useRef<Morph | null>(null);
   const busy = useRef(false);
   const m = useSharedValue(0); // 0 tile, 1 full screen
+  const veil = useSharedValue(0); // the growing box stays invisible until its drawing is ready
+  const [spots, setSpots] = useState<Partial<Record<App, Rect>>>({});
   const progress = useSharedValue(0.7);
   const twist = useSharedValue(0);
   const boxes = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null) };
@@ -51,9 +53,9 @@ export default function Home() {
     if (!morphRef.current) return;
     handoff.set(1);
     m.set(withTiming(0, { duration: OPEN_MS, easing: EASE }));
-    const t = setTimeout(() => { morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, OPEN_MS);
+    const t = setTimeout(() => { veil.set(0); morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, OPEN_MS);
     return () => clearTimeout(t);
-  }, [m, breatheIdle]));
+  }, [m, veil, breatheIdle]));
 
   const open = async (app: App) => {
     if (busy.current) return;
@@ -61,6 +63,9 @@ export default function Home() {
     const next = { app, box: await rectOf(boxes[app].current), icon: await rectOf(icons[app].current) };
     morphRef.current = next;
     setMorph(next);
+    // A new canvas needs a few frames to draw; showing it sooner made the icon blink.
+    await new Promise((done) => setTimeout(done, 100));
+    veil.set(1);
     handoff.set(1);
     progress.set(withTiming(0.7, { duration: OPEN_MS, easing: EASE })); // where Breathe starts
     m.set(withTiming(1, { duration: OPEN_MS, easing: EASE }));
@@ -94,8 +99,6 @@ export default function Home() {
   const leaving = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - m.value * 2) }));
   const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) * handoff.value }));
   const handed = useAnimatedStyle(() => ({ opacity: handoff.value }));
-  const tileLight = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
-  const fullLight = useAnimatedStyle(() => ({ opacity: m.value }));
   const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
   const flying = useAnimatedStyle(() => {
     if (!morph) return {};
@@ -110,12 +113,18 @@ export default function Home() {
     };
   });
   const rest = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
+  const veiled = useAnimatedStyle(() => ({ opacity: veil.value }));
 
   const tile = (app: App, name: string, icon: React.ReactNode) => (
     <Pressable onPress={() => open(app)} style={s.wrap} accessibilityRole="button" accessibilityLabel={name}>
-      <View ref={boxes[app]} style={s.box} collapsable={false}>
-        <TileGlow flip={app === 'thunderspace'} />
-        <View ref={icons[app]} collapsable={false} pointerEvents="none" style={{ opacity: morph?.app === app ? 0 : 1 }}>
+      <View ref={boxes[app]} style={s.box} collapsable={false}
+        onLayout={() => rectOf(boxes[app].current).then((r) => setSpots((v) => ({ ...v, [app]: r })))}>
+        {spots[app] && (
+          <View style={[s.abs, { left: -spots[app].x - 1, top: -spots[app].y - 1 }]}>
+            <TileGlow size={{ w: width, h: height }} />
+          </View>
+        )}
+        <View ref={icons[app]} collapsable={false} pointerEvents="none">
           {icon}
         </View>
         <Text style={s.name}>{name}</Text>
@@ -133,15 +142,10 @@ export default function Home() {
           <View style={{ width: bolt, height: bolt }}><Bolt size={bolt} /></View>)}
       </Animated.View>
       {morph && (
-        <>
+        <Animated.View style={[StyleSheet.absoluteFill, veiled]} pointerEvents="none">
           <Animated.View pointerEvents="none" style={[s.abs, s.sheet, sheet]}>
-            <Animated.View style={[s.abs, tileLight]}>
-              <TileGlow flip={morph.app === 'thunderspace'} size={{ w: morph.box.w, h: morph.box.h }} />
-            </Animated.View>
             <Animated.View style={[s.abs, { width, height }, fixed]}>
-              <Animated.View style={[s.abs, fullLight]}>
-                <TileGlow flip={morph.app === 'thunderspace'} size={{ w: width, h: height }} />
-              </Animated.View>
+              <TileGlow size={{ w: width, h: height }} />
               <Animated.View style={[s.line, { top: morph.icon.y + morph.icon.h + 12 }, leaving]}>
                 <Text style={s.name}>{morph.app === 'breathe' ? 'Breathe' : 'Thunderspace'}</Text>
               </Animated.View>
@@ -162,7 +166,7 @@ export default function Home() {
               ? <Comp progress={progress} twist={twist} size={target.breathe} />
               : <Bolt size={target.thunderspace} />}
           </Animated.View>
-        </>
+        </Animated.View>
       )}
       {/* Last, so the bar stays on top of the growing box. */}
       <View style={[s.bar, { top: insets.top }]} pointerEvents="box-none">
