@@ -11,7 +11,9 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.theosirian.breathe",
-      "infoPlist": { "CFBundleDisplayName": "Relax" },
+      "infoPlist": {
+        "CFBundleDisplayName": "Relax"
+      },
       "icon": "./assets/Breathe-Mint.icon"
     },
     "plugins": [
@@ -26,7 +28,8 @@
       ],
       "expo-audio",
       "expo-sqlite",
-      "expo-asset"
+      "expo-asset",
+      "@react-native-community/datetimepicker"
     ]
   }
 }
