@@ -227,7 +227,7 @@ const s = StyleSheet.create({
   gear: { position: 'absolute', right: 24 },
   gearText: { color: '#8e8e93', fontSize: 15 },
   h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
-  v: { color: '#f5f5f7', fontSize: 13, fontWeight: '600', width: 142, fontVariant: ['tabular-nums'] },
+  v: { color: '#f5f5f7', fontSize: 13, fontWeight: '600', width: 142, textAlign: 'right', fontVariant: ['tabular-nums'] },
   slider: { flex: 1, height: 32 },
   end: { paddingVertical: 10, paddingHorizontal: 30, borderRadius: 14, backgroundColor: '#1c1c1e' },
   endText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
