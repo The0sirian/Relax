@@ -14,7 +14,7 @@ export function Bolt({ size }: { size: number }) {
   const flow = useSharedValue(0);
   useEffect(() => {
     flash.set(withRepeat(withSequence(
-      withDelay(1500, withTiming(1, { duration: 240 })),
+      withDelay(3500, withTiming(1, { duration: 240 })),
       withTiming(0.25, { duration: 240 }),
       withTiming(0.7, { duration: 200 }),
       withTiming(0, { duration: 1100 }),
@@ -34,7 +34,7 @@ export function Bolt({ size }: { size: number }) {
     <Canvas style={{ width: size + 2 * pad, height: size + 2 * pad, margin: -pad }} pointerEvents="none">
       <Group transform={grow} origin={centre}>
         <Path path={path} color="#4ff0cc" opacity={glow}>
-          <BlurMask blur={size / 9} style="normal" />
+          <BlurMask blur={size / 7} style="normal" />
         </Path>
       </Group>
       <Path path={path}>
