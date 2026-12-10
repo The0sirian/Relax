@@ -36,10 +36,10 @@ const IDLE_LOW = 0.7;
 const idle = () => withRepeat(withTiming(1, { duration: 4500, easing: EASE }), -1, true);
 
 const ABOUT: Record<BreathType, string> = {
-  regular: 'Even breaths in and out, with a short pause between. For everyday calm.',
-  relax: 'A longer exhale than inhale, to help you wind down.',
-  box: 'In, hold, out, hold, all the same length. For focus and steadiness.',
-  '478': 'In for 4, hold for 7, out for 8. Often used before sleep.',
+  regular: 'Even breaths with a short pause, for calm.',
+  relax: 'A longer exhale, to help you wind down.',
+  box: 'Four equal steps, for focus and steadiness.',
+  '478': 'In 4, hold 7, out 8. Often used before sleep.',
 };
 
 const clock = (ms: number) => {
@@ -75,7 +75,8 @@ export default function Home() {
   // Reload on focus: the tap strength is changed on the Settings screen.
   useFocusEffect(useCallback(() => { loadSettings().then((v) => { setSt(v); setReady(true); }); }, []));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (ready) progress.set(idle()); }, [ready]);
+  // Ease to the low point first: idle() swings between wherever it starts and open, so started near open it barely moves.
+  useEffect(() => { if (ready) progress.set(withSequence(withTiming(IDLE_LOW, { duration: 1200, easing: EASE }), idle())); }, [ready]);
 
   const change = (patch: Partial<Settings>) => {
     const next = { ...st, ...patch };
@@ -171,11 +172,11 @@ export default function Home() {
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'none' : 'auto'}
-        style={[s.panel, { left: pad, right: pad, bottom: insets.bottom + 16 }, settingsStyle]}>
+        style={[s.panel, { left: pad, right: pad, bottom: insets.bottom + 4 }, settingsStyle]}>
         <View style={s.pickRow}>
           <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
             onChange={(i) => change({ minutes: MINUTES[i] })} />
-          <Text style={s.v}>{st.minutes} {st.minutes === 1 ? 'minute' : 'minutes'}</Text>
+          <Text style={s.v}>Duration: {st.minutes} {st.minutes === 1 ? 'minute' : 'minutes'}</Text>
         </View>
         <View style={s.pickRow}>
           <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
@@ -218,7 +219,7 @@ const s = StyleSheet.create({
   left: { color: '#8e8e93', fontSize: 15, marginTop: 4, fontVariant: ['tabular-nums'] },
   panel: { position: 'absolute' },
   pickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
-  about: { color: '#8e8e93', fontSize: 13, lineHeight: 18, minHeight: 36, marginTop: 10, textAlign: 'center' },
+  about: { color: '#8e8e93', fontSize: 13, lineHeight: 18, marginTop: 8, textAlign: 'center' },
   types: { flexDirection: 'row', gap: 8 },
   type: { flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   typeOn: { backgroundColor: MINT },
