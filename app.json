@@ -11,6 +11,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.theosirian.breathe",
+      "infoPlist": { "CFBundleDisplayName": "Relax" },
       "icon": "./assets/Breathe-Mint.icon"
     },
     "plugins": [
