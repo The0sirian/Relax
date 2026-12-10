@@ -1,4 +1,4 @@
-import { BlurMask, Canvas, Group, LinearGradient, Path, vec } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, LinearGradient, Path, vec } from '@shopify/react-native-skia';
 import { useEffect } from 'react';
 import { useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
@@ -16,26 +16,18 @@ export function Bolt({ size }: { size: number }) {
       withTiming(0, { duration: 1100 }),
     ), -1));
   }, [flash]);
-  const wide = useDerivedValue(() => 0.45 + 0.55 * flash.value);
-  const body = useDerivedValue(() => 0.85 + 0.15 * flash.value);
+  const glow = useDerivedValue(() => 0.45 + 0.45 * flash.value);
   const pad = size * 0.6;
   const path = `M ${POINTS.map(([x, y]) => `${pad + (x * size) / 24} ${pad + (y * size) / 24}`).join(' L ')} Z`;
   return (
     <Canvas style={{ width: size + 2 * pad, height: size + 2 * pad, margin: -pad }} pointerEvents="none">
-      <Group opacity={wide}>
-        <Path path={path} color="#6ff0d6">
-          <BlurMask blur={size / 7} style="normal" />
-        </Path>
-      </Group>
-      <Path path={path} color="#6ff0d6" opacity={0.7}>
-        <BlurMask blur={size / 22} style="normal" />
+      {/* only the copy behind is blurred; the bolt on top keeps hard edges, like the petals */}
+      <Path path={path} color="#6ff0d6" opacity={glow}>
+        <BlurMask blur={size / 10} style="normal" />
       </Path>
-      <Group opacity={body}>
-        <Path path={path}>
-          <LinearGradient start={vec(pad, pad)} end={vec(pad + size, pad + size)} colors={['#7ae8d2', '#5cd0d4']} />
-          <BlurMask blur={size / 120} style="normal" />
-        </Path>
-      </Group>
+      <Path path={path}>
+        <LinearGradient start={vec(pad, pad)} end={vec(pad + size, pad + size)} colors={['#7ae8d2', '#4cbfd0']} />
+      </Path>
     </Canvas>
   );
 }
