@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bolt } from '@/Bolt';
 import { FLOWER } from '@/flower/styles';
 import { loadSettings } from '@/settings';
-import { DEFAULTS, type FlowerStyle } from '@/settingsCore';
+import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
 import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
 
@@ -80,8 +80,19 @@ export default function Home() {
       height: interpolate(m.value, [0, 1], [box.h, height]),
       borderRadius: interpolate(m.value, [0, 1], [28, 0]),
       backgroundColor: interpolateColor(m.value, [0, 1], ['#0c0c0e', '#000000']),
+      borderColor: interpolateColor(m.value, [0, 1], ['#1c1c1e', '#000000']),
     };
   });
+  // Inside the growing box everything stays put on the screen, so the box works as a mask.
+  const fixed = useAnimatedStyle(() => morph ? ({
+    left: -interpolate(m.value, [0, 1], [morph.box.x, 0]) - 1,
+    top: -interpolate(m.value, [0, 1], [morph.box.y, 0]) - 1,
+  }) : {});
+  const leaving = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - m.value * 2) }));
+  const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) }));
+  const tileLight = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
+  const fullLight = useAnimatedStyle(() => ({ opacity: m.value }));
+  const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
   const flying = useAnimatedStyle(() => {
     if (!morph) return {};
     const { icon, app } = morph;
@@ -96,10 +107,10 @@ export default function Home() {
   });
   const rest = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
 
-  const tile = (app: App, name: string, icon: React.ReactNode, ms: number) => (
+  const tile = (app: App, name: string, icon: React.ReactNode) => (
     <Pressable onPress={() => open(app)} style={s.wrap} accessibilityRole="button" accessibilityLabel={name}>
       <View ref={boxes[app]} style={s.box} collapsable={false}>
-        <TileGlow ms={ms} />
+        <TileGlow flip={app === 'thunderspace'} />
         <View ref={icons[app]} collapsable={false} pointerEvents="none" style={{ opacity: morph?.app === app ? 0 : 1 }}>
           {icon}
         </View>
@@ -111,15 +122,37 @@ export default function Home() {
   return (
     <View style={s.screen}>
       <Animated.View style={[s.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }, rest]}>
-        <TopBar />
+        <View style={s.barSpace} />
         {tile('breathe', 'Breathe',
-          <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>, 9000)}
+          <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>)}
         {tile('thunderspace', 'Thunderspace',
-          <View style={{ width: bolt, height: bolt }}><Bolt size={bolt} /></View>, 12000)}
+          <View style={{ width: bolt, height: bolt }}><Bolt size={bolt} /></View>)}
       </Animated.View>
       {morph && (
         <>
-          <Animated.View pointerEvents="none" style={[s.abs, sheet]} />
+          <Animated.View pointerEvents="none" style={[s.abs, s.sheet, sheet]}>
+            <Animated.View style={[s.abs, tileLight]}>
+              <TileGlow flip={morph.app === 'thunderspace'} size={{ w: morph.box.w, h: morph.box.h }} />
+            </Animated.View>
+            <Animated.View style={[s.abs, { width, height }, fixed]}>
+              <Animated.View style={[s.abs, fullLight]}>
+                <TileGlow flip={morph.app === 'thunderspace'} size={{ w: width, h: height }} />
+              </Animated.View>
+              <Animated.View style={[s.line, { top: morph.icon.y + morph.icon.h + 12 }, leaving]}>
+                <Text style={s.name}>{morph.app === 'breathe' ? 'Breathe' : 'Thunderspace'}</Text>
+              </Animated.View>
+              {morph.app === 'breathe' ? (
+                <Animated.View style={[s.line, { top: height * 0.395 + target.breathe / 2 + 4 }, arriving]}>
+                  <Text style={s.hint}>Touch {flowerName(flower)} to start</Text>
+                </Animated.View>
+              ) : (
+                <Animated.View style={[s.line, { top: height * 0.395 + 62, gap: 14 }, arriving]}>
+                  <Text style={s.title}>Thunderspace</Text>
+                  <Text style={s.hint}>Rain, thunder and lightning are coming soon.</Text>
+                </Animated.View>
+              )}
+            </Animated.View>
+          </Animated.View>
           <Animated.View pointerEvents="none" style={[s.abs, flying]}>
             {morph.app === 'breathe'
               ? <Comp progress={progress} twist={twist} size={target.breathe} />
@@ -127,6 +160,10 @@ export default function Home() {
           </Animated.View>
         </>
       )}
+      {/* Last, so the bar stays on top of the growing box. */}
+      <View style={[s.bar, { top: insets.top }]} pointerEvents="box-none">
+        <TopBar onHome={morph ? () => {} : undefined} homeStyle={homeIcon} />
+      </View>
     </View>
   );
 }
@@ -138,4 +175,10 @@ const s = StyleSheet.create({
   box: { flex: 1, borderRadius: 28, backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 12, overflow: 'hidden' },
   name: { color: '#f5f5f7', fontSize: 22, fontWeight: '600' },
   abs: { position: 'absolute' },
+  sheet: { overflow: 'hidden', borderWidth: 1 },
+  line: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  bar: { position: 'absolute', left: 20, right: 20 },
+  barSpace: { height: 36 },
+  title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
+  hint: { color: '#8e8e93', fontSize: 14 },
 });

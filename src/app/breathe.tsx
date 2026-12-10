@@ -17,6 +17,7 @@ import { buildTimeline } from '@/breath/timeline';
 import { FLOWER } from '@/flower/styles';
 import { IMPACT } from '@/impact';
 import { cached, loadSettings, saveSettings } from '@/settings';
+import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
 import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, flowerName } from '@/settingsCore';
 
@@ -153,6 +154,8 @@ export default function Home() {
   }, []);
 
   const settingsStyle = useAnimatedStyle(() => ({ opacity: (1 - run.value) * shown.value }));
+  // Not tied to shown: the hint and the bar are already there when the start screen hands over.
+  const idleStyle = useAnimatedStyle(() => ({ opacity: 1 - run.value }));
   const sessionStyle = useAnimatedStyle(() => ({ opacity: run.value }));
 
   if (!ready) return <View style={s.screen} />;
@@ -167,12 +170,13 @@ export default function Home() {
     <View style={s.screen}>
       {/* Clock, wifi and battery fade away for the session. */}
       <StatusBar style="light" hidden={running} animated hideTransitionAnimation="fade" />
+      <TileGlow />
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
         style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
         <Comp key={st.flower} progress={progress} twist={run} size={size} />
       </Pressable>
 
-      <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, settingsStyle]}>
+      <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, idleStyle]}>
         <Text style={s.hint}>Touch {flowerName(st.flower)} to start</Text>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, sessionStyle]}>
@@ -203,7 +207,7 @@ export default function Home() {
         <Text style={s.about}>{ABOUT[st.type]}</Text>
       </Animated.View>
 
-      <Animated.View pointerEvents={running ? 'none' : 'box-none'} style={[s.top, { top: insets.top }, settingsStyle]}>
+      <Animated.View pointerEvents={running ? 'none' : 'box-none'} style={[s.top, { top: insets.top }, idleStyle]}>
         <TopBar onHome={goHome} />
       </Animated.View>
 

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
+import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
 
 export default function Thunderspace() {
@@ -10,6 +11,7 @@ export default function Thunderspace() {
   const insets = useSafeAreaInsets();
   return (
     <View style={s.screen}>
+      <TileGlow flip />
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} /></View>
       <View style={[s.center, { top: height * 0.395 - 48 }]}>
         <View style={s.bolt}><Bolt size={96} /></View>
