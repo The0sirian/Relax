@@ -74,9 +74,8 @@ export default function Home() {
 
   // Reload on focus: the tap strength is changed on the Settings screen.
   useFocusEffect(useCallback(() => { loadSettings().then((v) => { setSt(v); setReady(true); }); }, []));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   // Ease to the low point first: idle() swings between wherever it starts and open, so started near open it barely moves.
-  useEffect(() => { if (ready) progress.set(withSequence(withTiming(IDLE_LOW, { duration: 1200, easing: EASE }), idle())); }, [ready]);
+  useEffect(() => { if (ready) progress.set(withSequence(withTiming(IDLE_LOW, { duration: 1200, easing: EASE }), idle())); }, [ready, progress]);
 
   const change = (patch: Partial<Settings>) => {
     const next = { ...st, ...patch };
