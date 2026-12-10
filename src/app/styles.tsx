@@ -61,6 +61,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   btn: { flexBasis: '23%', flexGrow: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   btnOn: { backgroundColor: MINT },
-  btnText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
+  btnText: { color: '#f5f5f7', fontSize: 13, fontWeight: '600' },
   btnTextOn: { color: '#000' },
 });
