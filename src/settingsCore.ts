@@ -22,7 +22,8 @@ export function parseSettings(raw: unknown): Settings {
   const minutes = MINUTES.includes(o.minutes as number) ? (o.minutes as number) : DEFAULTS.minutes;
   const bpm =
     typeof o.bpm === 'number' && Number.isFinite(o.bpm) && o.bpm >= BPM_MIN && o.bpm <= BPM_MAX
-      ? o.bpm
+      // whole numbers only, except 4-7-8's own default (3.16) which keeps its exact counts
+      ? o.bpm === defaultBpm(type) ? o.bpm : Math.round(o.bpm)
       : defaultBpm(type);
   const saved = o.strength === 'strong' ? 'heavy' : o.strength; // 'strong' was the old name for heavy
   const strength = STRENGTHS.includes(saved as Strength) ? (saved as Strength) : DEFAULTS.strength;

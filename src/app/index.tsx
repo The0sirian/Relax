@@ -178,8 +178,8 @@ export default function Home() {
           <Text style={s.v}>Duration: {st.minutes} {st.minutes === 1 ? 'minute' : 'minutes'}</Text>
         </View>
         <View style={s.pickRow}>
-          <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
-          <Text style={s.v}>{st.bpm.toFixed(1)} breaths per minute</Text>
+          <Pick min={BPM_MIN} max={BPM_MAX} step={1} value={st.bpm} onChange={(bpm) => change({ bpm })} />
+          <Text style={s.v}>{Math.round(st.bpm)} breaths per minute</Text>
         </View>
         <Text style={[s.h, { marginTop: 14, marginBottom: 8 }]}>TYPE</Text>
         <View style={s.types}>
@@ -227,7 +227,7 @@ const s = StyleSheet.create({
   gear: { position: 'absolute', right: 24 },
   gearText: { color: '#8e8e93', fontSize: 15 },
   h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
-  v: { color: '#f5f5f7', fontSize: 13, fontWeight: '600', width: 148, fontVariant: ['tabular-nums'] },
+  v: { color: '#f5f5f7', fontSize: 13, fontWeight: '600', width: 142, fontVariant: ['tabular-nums'] },
   slider: { flex: 1, height: 32 },
   end: { paddingVertical: 10, paddingHorizontal: 30, borderRadius: 14, backgroundColor: '#1c1c1e' },
   endText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
