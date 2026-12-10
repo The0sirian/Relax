@@ -73,7 +73,9 @@ export default function Home() {
   const size = height * 0.24;
   const bolt = size * 0.65;
   // Where each sub-app draws its icon.
-  const target = { breathe: Math.min(width * 0.92, height * 0.44), thunderspace: 96 };
+  // The bolt fills its box more than the flower does, so 70% looks about the same size.
+  const flowerSize = Math.min(width * 0.92, height * 0.44);
+  const target = { breathe: flowerSize, thunderspace: flowerSize * 0.7 };
 
   const sheet = useAnimatedStyle(() => {
     if (!morph) return {};
@@ -151,7 +153,7 @@ export default function Home() {
                   <Text style={s.hint}>Touch {flowerName(flower)} to start</Text>
                 </Animated.View>
               ) : (
-                <Animated.View style={[s.line, { top: height * 0.395 + 62, gap: 14 }, arriving]}>
+                <Animated.View style={[s.line, { top: height * 0.395 + flowerSize / 2 + 4, gap: 8 }, arriving]}>
                   <Text style={s.title}>Thunderspace</Text>
                   <Text style={s.hint}>Touch the bolt to start</Text>
                 </Animated.View>
