@@ -1,14 +1,16 @@
 import { type BreathType, TYPES, defaultBpm } from './breath/plan.ts';
 
 export type Strength = 'soft' | 'light' | 'medium' | 'heavy' | 'rigid';
-export type Settings = { minutes: number; bpm: number; type: BreathType; strength: Strength };
+export type FlowerStyle = 'petals' | 'rings' | 'aurora';
+export type Settings = { minutes: number; bpm: number; type: BreathType; strength: Strength; flower: FlowerStyle };
 
 export const STRENGTHS: Strength[] = ['soft', 'light', 'medium', 'heavy', 'rigid'];
+export const FLOWERS: FlowerStyle[] = ['petals', 'rings', 'aurora'];
 export const MINUTES = [1, 2, 3, 5, 10, 15, 20];
 export const BPM_MIN = 2;
 export const BPM_MAX = 12;
 
-export const DEFAULTS: Settings = { minutes: 5, bpm: defaultBpm('regular'), type: 'regular', strength: 'medium' };
+export const DEFAULTS: Settings = { minutes: 5, bpm: defaultBpm('regular'), type: 'regular', strength: 'medium', flower: 'petals' };
 
 // Anything missing or out of range falls back to the default for that field.
 export function parseSettings(raw: unknown): Settings {
@@ -21,5 +23,6 @@ export function parseSettings(raw: unknown): Settings {
       : defaultBpm(type);
   const saved = o.strength === 'strong' ? 'heavy' : o.strength; // 'strong' was the old name for heavy
   const strength = STRENGTHS.includes(saved as Strength) ? (saved as Strength) : DEFAULTS.strength;
-  return { minutes, bpm, type, strength };
+  const flower = FLOWERS.includes(o.flower as FlowerStyle) ? (o.flower as FlowerStyle) : DEFAULTS.flower;
+  return { minutes, bpm, type, strength, flower };
 }

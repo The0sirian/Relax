@@ -11,8 +11,9 @@ assert.equal(parseSettings({ bpm: NaN }).bpm, DEFAULTS.bpm);
 assert.equal(parseSettings({ type: 'box', bpm: 'fast' }).bpm, defaultBpm('box'));
 
 for (const strength of ['soft', 'light', 'medium', 'heavy', 'rigid']) {
-  const ok = { minutes: 10, bpm: 5.5, type: 'relax', strength };
+  const ok = { minutes: 10, bpm: 5.5, type: 'relax', strength, flower: 'rings' };
   assert.deepEqual(parseSettings(ok), ok);
 }
 assert.equal(parseSettings({ strength: 'strong' }).strength, 'heavy'); // saved by an earlier version
+assert.equal(parseSettings({ flower: 'tide' }).flower, DEFAULTS.flower);
 console.log('settings ok');

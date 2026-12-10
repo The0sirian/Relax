@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
 import { runSession } from '@/breath/runSession';
 import { buildTimeline } from '@/breath/timeline';
-import { Flower } from '@/flower/Flower';
+import { FLOWER } from '@/flower/styles';
 import { IMPACT } from '@/impact';
 import { loadSettings, saveSettings } from '@/settings';
 import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings } from '@/settingsCore';
@@ -152,6 +152,7 @@ export default function Home() {
 
   if (!ready) return <View style={s.screen} />;
 
+  const Comp = FLOWER[st.flower];
   const size = Math.min(width * 0.92, height * 0.44);
   const flowerTop = height * 0.395 - size / 2;
   const textTop = flowerTop + size + 4;
@@ -163,7 +164,7 @@ export default function Home() {
       <StatusBar style="light" hidden={running} animated hideTransitionAnimation="fade" />
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
         style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
-        <Flower progress={progress} twist={run} size={size} />
+        <Comp key={st.flower} progress={progress} twist={run} size={size} />
       </Pressable>
 
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, settingsStyle]}>

@@ -40,7 +40,7 @@ export default function SettingsScreen() {
       </View>
       <Text style={s.note}>How hard each haptic tap feels during a session. Tap a choice to feel it.</Text>
       <Pressable onPress={() => router.push('/styles')} style={s.link} accessibilityRole="button">
-        <Text style={s.btnText}>Flower styles (preview)</Text>
+        <Text style={s.btnText}>Flower style</Text>
       </Pressable>
     </View>
   );
