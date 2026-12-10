@@ -6,6 +6,8 @@ export type Settings = { minutes: number; bpm: number; type: BreathType; strengt
 
 export const STRENGTHS: Strength[] = ['soft', 'light', 'medium', 'heavy', 'rigid'];
 export const FLOWERS: FlowerStyle[] = ['petals', 'rings', 'aurora', 'bloom', 'cloud'];
+// 'petals' is the saved id; people see it as Flower.
+export const flowerName = (f: FlowerStyle) => (f === 'petals' ? 'flower' : f);
 export const MINUTES = [1, 2, 3, 5, 10, 15, 20];
 export const BPM_MIN = 2;
 export const BPM_MAX = 12;

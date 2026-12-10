@@ -17,7 +17,7 @@ import { buildTimeline } from '@/breath/timeline';
 import { FLOWER } from '@/flower/styles';
 import { IMPACT } from '@/impact';
 import { loadSettings, saveSettings } from '@/settings';
-import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings } from '@/settingsCore';
+import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, flowerName } from '@/settingsCore';
 
 const MINT = '#24dfb2';
 const KEEP = 'breathe';
@@ -168,7 +168,7 @@ export default function Home() {
       </Pressable>
 
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, settingsStyle]}>
-        <Text style={s.hint}>Tap the flower to begin</Text>
+        <Text style={s.hint}>Touch {flowerName(st.flower)} to start</Text>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, sessionStyle]}>
         <Text style={s.label}>{label || ' '}</Text>

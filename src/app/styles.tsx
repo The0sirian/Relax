@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FLOWER } from '@/flower/styles';
 import { loadSettings, saveSettings } from '@/settings';
-import { DEFAULTS, FLOWERS, type FlowerStyle } from '@/settingsCore';
+import { DEFAULTS, FLOWERS, type FlowerStyle, flowerName } from '@/settingsCore';
 
 const MINT = '#24dfb2';
 
@@ -33,7 +33,7 @@ export default function FlowerStyles() {
   return (
     <View style={[s.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 20 }]}>
       <View style={s.bar}>
-        <Text style={s.title}>Flower style</Text>
+        <Text style={s.title}>Animation style</Text>
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
           <Text style={s.done}>Done</Text>
         </Pressable>
@@ -44,7 +44,7 @@ export default function FlowerStyles() {
       <View style={s.row}>
         {FLOWERS.map((f) => (
           <Pressable key={f} onPress={() => choose(f)} style={[s.btn, f === pick && s.btnOn]}>
-            <Text style={[s.btnText, f === pick && s.btnTextOn]}>{f[0].toUpperCase() + f.slice(1)}</Text>
+            <Text style={[s.btnText, f === pick && s.btnTextOn]}>{flowerName(f)[0].toUpperCase() + flowerName(f).slice(1)}</Text>
           </Pressable>
         ))}
       </View>
@@ -58,8 +58,8 @@ const s = StyleSheet.create({
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   done: { color: MINT, fontSize: 17, fontWeight: '600' },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  btn: { flexBasis: '23%', flexGrow: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 6 },
+  btn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   btnOn: { backgroundColor: MINT },
   btnText: { color: '#f5f5f7', fontSize: 13, fontWeight: '600' },
   btnTextOn: { color: '#000' },
