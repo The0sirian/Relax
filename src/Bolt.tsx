@@ -3,8 +3,12 @@ import { useEffect } from 'react';
 import { useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 const SHAPE = 'M14 1 L4 14 L11 14 L9 23 L20 9 L13 9 Z';
-const COLORS = ['#6ff0d6', '#24dfb2', '#24c8ea', '#2890bc']; // the flower's mint to cyan
-
+// Like the flower's petals: see-through copies, mint on the left to blue on the right, pale where they overlap.
+const LAYERS = [
+  { x: -1.6, colors: ['#3fe0b4', '#24a98f'] },
+  { x: 0, colors: ['#9ff8ec', '#2fb8c0'] },
+  { x: 1.6, colors: ['#4fd0ea', '#2a7fae'] },
+];
 // Shaded and glowing like the flower, with two soft flickers every few seconds.
 export function Bolt({ size }: { size: number }) {
   const flash = useSharedValue(0);
@@ -24,17 +28,15 @@ export function Bolt({ size }: { size: number }) {
     <Canvas style={{ width: size + 2 * pad, height: size + 2 * pad, margin: -pad }} pointerEvents="none">
       <Group transform={[{ translateX: pad }, { translateY: pad }, { scale: k }]}>
         <Path path={SHAPE} opacity={halo}>
-          <LinearGradient start={vec(4, 1)} end={vec(20, 23)} colors={COLORS} />
+          <LinearGradient start={vec(4, 12)} end={vec(20, 12)} colors={['#6ff0d6', '#24c8ea']} />
           <BlurMask blur={2.8} style="normal" />
         </Path>
-        {/* a second, shifted layer screened over the body gives the petal-like depth */}
         <Group opacity={body}>
-          <Path path={SHAPE}>
-            <LinearGradient start={vec(4, 1)} end={vec(20, 23)} colors={COLORS} />
-          </Path>
-          <Path path={SHAPE} opacity={0.45} blendMode="screen" transform={[{ translateX: 1 }, { translateY: -0.6 }]}>
-            <LinearGradient start={vec(20, 1)} end={vec(6, 23)} colors={['#24c8ea', '#289f9f']} />
-          </Path>
+          {LAYERS.map((l) => (
+            <Path key={l.x} path={SHAPE} opacity={0.62} blendMode="screen" transform={[{ translateX: l.x }]}>
+              <LinearGradient start={vec(12, 1)} end={vec(12, 23)} colors={l.colors} />
+            </Path>
+          ))}
         </Group>
       </Group>
     </Canvas>

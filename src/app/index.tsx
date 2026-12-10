@@ -66,7 +66,7 @@ export default function Home() {
 
   const Comp = FLOWER[flower];
   const size = height * 0.24;
-  const bolt = size * 0.5;
+  const bolt = size * 0.65;
   // Where each sub-app draws its icon.
   const target = { breathe: Math.min(width * 0.92, height * 0.44), thunderspace: 96 };
 
