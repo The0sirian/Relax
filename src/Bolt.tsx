@@ -10,11 +10,11 @@ const POINTS = [[14, 1], [4, 14], [11, 14], [9, 23], [20, 9], [13, 9]];
 // Uneven patches of colour at fixed spots (in shares of the bolt's box), so the fill flows without a direction.
 const PATCHES = [
   { color: '#b4f7da', x: 0.7, y: 0.14, r: 0.17 },
-  { color: '#1d6f9e', x: 0.38, y: 0.34, r: 0.24 },
+  { color: '#2790b0', x: 0.38, y: 0.34, r: 0.24 },
   { color: '#5fe3a8', x: 0.78, y: 0.44, r: 0.22 },
   { color: '#18b4d6', x: 0.2, y: 0.62, r: 0.2 },
   { color: '#b4f7da', x: 0.5, y: 0.55, r: 0.13 },
-  { color: '#1d6f9e', x: 0.62, y: 0.7, r: 0.18 },
+  { color: '#2790b0', x: 0.62, y: 0.7, r: 0.18 },
   { color: '#5fe3a8', x: 0.4, y: 0.9, r: 0.2 },
 ];
 // Two copies, like the flower and its glow: a sharp bolt in front with soft patches of colour, and the same
@@ -48,7 +48,7 @@ export function Bolt({ size }: { size: number }) {
         <Path path={path} color="#35c4c0" />
         {PATCHES.map((p, i) => (
           <Circle key={i} cx={pad + size * p.x} cy={pad + size * p.y} r={size * p.r} color={p.color}>
-            <BlurMask blur={size / 11} style="normal" />
+            <BlurMask blur={size / 6} style="normal" />
           </Circle>
         ))}
       </Group>
