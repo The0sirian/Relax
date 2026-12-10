@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
+import { type BreathType, TYPES, defaultBpm, labelOf, phasesOf } from '@/breath/plan';
 import { runSession } from '@/breath/runSession';
 import { buildTimeline } from '@/breath/timeline';
 import { FLOWER } from '@/flower/styles';
@@ -35,22 +35,17 @@ const EASE_IN = Easing.bezier(0.37, 0, 0.45, 1);
 const IDLE_LOW = 0.7;
 const idle = () => withRepeat(withTiming(1, { duration: 4500, easing: EASE }), -1, true);
 
+const ABOUT: Record<BreathType, string> = {
+  regular: 'Even breaths in and out, with a short pause between. For everyday calm.',
+  relax: 'A longer exhale than inhale, to help you wind down.',
+  box: 'In, hold, out, hold, all the same length. For focus and steadiness.',
+  '478': 'In for 4, hold for 7, out for 8. Often used before sleep.',
+};
+
 const clock = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
-
-function Row({ title, value, children }: { title: string; value: string; children: React.ReactNode }) {
-  return (
-    <View style={s.rowBox}>
-      <View style={s.rowHead}>
-        <Text style={s.h}>{title}</Text>
-        <Text style={s.v}>{value}</Text>
-      </View>
-      {children}
-    </View>
-  );
-}
 
 function Pick({ min, max, step, value, onChange }: {
   min: number; max: number; step: number; value: number; onChange: (v: number) => void;
@@ -177,13 +172,15 @@ export default function Home() {
 
       <Animated.View pointerEvents={running ? 'none' : 'auto'}
         style={[s.panel, { left: pad, right: pad, bottom: insets.bottom + 16 }, settingsStyle]}>
-        <Row title="DURATION" value={`${st.minutes} min`}>
+        <View style={s.pickRow}>
           <Pick min={0} max={MINUTES.length - 1} step={1} value={MINUTES.indexOf(st.minutes)}
             onChange={(i) => change({ minutes: MINUTES[i] })} />
-        </Row>
-        <Row title="BREATHS PER MINUTE" value={st.bpm.toFixed(1)}>
+          <Text style={s.v}>{st.minutes} {st.minutes === 1 ? 'minute' : 'minutes'}</Text>
+        </View>
+        <View style={s.pickRow}>
           <Pick min={BPM_MIN} max={BPM_MAX} step={0.5} value={st.bpm} onChange={(bpm) => change({ bpm })} />
-        </Row>
+          <Text style={s.v}>{st.bpm.toFixed(1)} breaths per minute</Text>
+        </View>
         <Text style={[s.h, { marginTop: 14, marginBottom: 8 }]}>TYPE</Text>
         <View style={s.types}>
           {TYPES.map((t) => (
@@ -193,6 +190,7 @@ export default function Home() {
             </Pressable>
           ))}
         </View>
+        <Text style={s.about}>{ABOUT[st.type]}</Text>
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'none' : 'auto'}
@@ -219,7 +217,8 @@ const s = StyleSheet.create({
   label: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   left: { color: '#8e8e93', fontSize: 15, marginTop: 4, fontVariant: ['tabular-nums'] },
   panel: { position: 'absolute' },
-  rowBox: { marginTop: 10 },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  about: { color: '#8e8e93', fontSize: 13, lineHeight: 18, minHeight: 36, marginTop: 10, textAlign: 'center' },
   types: { flexDirection: 'row', gap: 8 },
   type: { flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: '#1c1c1e', alignItems: 'center' },
   typeOn: { backgroundColor: MINT },
@@ -227,10 +226,9 @@ const s = StyleSheet.create({
   typeTextOn: { color: '#000' },
   gear: { position: 'absolute', right: 24 },
   gearText: { color: '#8e8e93', fontSize: 15 },
-  rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
-  v: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
-  slider: { width: '100%', height: 32 },
+  v: { color: '#f5f5f7', fontSize: 13, fontWeight: '600', width: 148, fontVariant: ['tabular-nums'] },
+  slider: { flex: 1, height: 32 },
   end: { paddingVertical: 10, paddingHorizontal: 30, borderRadius: 14, backgroundColor: '#1c1c1e' },
   endText: { color: '#f5f5f7', fontSize: 15, fontWeight: '600' },
 });
