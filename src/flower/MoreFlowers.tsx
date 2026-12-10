@@ -1,7 +1,6 @@
 import { Blur, Circle, Group, Path, Skia, vec } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
-import { mix } from './colors';
 import type { FlowerProps } from './Flower';
 import { FlowerCanvas } from './FlowerCanvas';
 
