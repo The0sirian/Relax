@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
 import { FLOWER } from '@/flower/styles';
+import { handoff } from '@/handoff';
 import { loadSettings } from '@/settings';
 import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
 import { TileGlow } from '@/TileGlow';
@@ -48,6 +49,7 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     loadSettings().then((v) => setFlower(v.flower));
     if (!morphRef.current) return;
+    handoff.set(1);
     m.set(withTiming(0, { duration: OPEN_MS, easing: EASE }));
     const t = setTimeout(() => { morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, OPEN_MS);
     return () => clearTimeout(t);
@@ -59,6 +61,7 @@ export default function Home() {
     const next = { app, box: await rectOf(boxes[app].current), icon: await rectOf(icons[app].current) };
     morphRef.current = next;
     setMorph(next);
+    handoff.set(1);
     progress.set(withTiming(0.7, { duration: OPEN_MS, easing: EASE })); // where Breathe starts
     m.set(withTiming(1, { duration: OPEN_MS, easing: EASE }));
     setTimeout(() => router.push(`/${app}`), OPEN_MS);
@@ -89,7 +92,8 @@ export default function Home() {
     top: -interpolate(m.value, [0, 1], [morph.box.y, 0]) - 1,
   }) : {});
   const leaving = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - m.value * 2) }));
-  const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) }));
+  const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) * handoff.value }));
+  const handed = useAnimatedStyle(() => ({ opacity: handoff.value }));
   const tileLight = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
   const fullLight = useAnimatedStyle(() => ({ opacity: m.value }));
   const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
@@ -148,12 +152,12 @@ export default function Home() {
               ) : (
                 <Animated.View style={[s.line, { top: height * 0.395 + 62, gap: 14 }, arriving]}>
                   <Text style={s.title}>Thunderspace</Text>
-                  <Text style={s.hint}>Rain, thunder and lightning are coming soon.</Text>
+                  <Text style={s.hint}>Touch the bolt to start</Text>
                 </Animated.View>
               )}
             </Animated.View>
           </Animated.View>
-          <Animated.View pointerEvents="none" style={[s.abs, flying]}>
+          <Animated.View pointerEvents="none" style={[s.abs, flying, handed]}>
             {morph.app === 'breathe'
               ? <Comp progress={progress} twist={twist} size={target.breathe} />
               : <Bolt size={target.thunderspace} />}

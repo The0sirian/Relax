@@ -17,7 +17,7 @@ import { buildTimeline } from '@/breath/timeline';
 import { FLOWER } from '@/flower/styles';
 import { IMPACT } from '@/impact';
 import { cached, loadSettings, saveSettings } from '@/settings';
-import { TileGlow } from '@/TileGlow';
+import { handoff, useTakeOver } from '@/handoff';
 import { TopBar } from '@/TopBar';
 import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, flowerName } from '@/settingsCore';
 
@@ -67,6 +67,7 @@ export default function Home() {
   const run = useSharedValue(0); // 0 settings showing, 1 session showing
   const [st, setSt] = useState<Settings>(cached ?? DEFAULTS);
   const [ready, setReady] = useState(cached !== null);
+  useTakeOver();
   const shown = useSharedValue(0); // the controls fade in once the start screen has handed over
   useEffect(() => { shown.set(withTiming(1, { duration: 500, easing: EASE })); }, [shown]);
   const [running, setRunning] = useState(false);
@@ -102,7 +103,9 @@ export default function Home() {
   const goHome = () => {
     shown.set(withTiming(0, { duration: 350, easing: EASE }));
     progress.set(withTiming(IDLE_LOW, { duration: 350, easing: EASE }));
-    setTimeout(() => router.back(), 360);
+    // the start screen's flower reappears under ours just before we leave
+    setTimeout(() => handoff.set(1), 360);
+    setTimeout(() => router.back(), 430);
   };
 
   const begin = () => {
@@ -170,7 +173,6 @@ export default function Home() {
     <View style={s.screen}>
       {/* Clock, wifi and battery fade away for the session. */}
       <StatusBar style="light" hidden={running} animated hideTransitionAnimation="fade" />
-      <TileGlow />
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
         style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2 }}>
         <Comp key={st.flower} progress={progress} twist={run} size={size} />
@@ -222,7 +224,7 @@ export default function Home() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
+  screen: { flex: 1 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hint: { color: '#8e8e93', fontSize: 14 },
   label: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
