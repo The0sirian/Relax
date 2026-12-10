@@ -16,4 +16,5 @@ for (const strength of ['soft', 'light', 'medium', 'heavy', 'rigid']) {
 }
 assert.equal(parseSettings({ strength: 'strong' }).strength, 'heavy'); // saved by an earlier version
 assert.equal(parseSettings({ flower: 'tide' }).flower, DEFAULTS.flower);
+assert.equal(parseSettings({ flower: 'bloom' }).flower, 'cloud');
 console.log('settings ok');

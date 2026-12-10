@@ -1,13 +1,14 @@
 import { type BreathType, TYPES, defaultBpm } from './breath/plan.ts';
 
 export type Strength = 'soft' | 'light' | 'medium' | 'heavy' | 'rigid';
-export type FlowerStyle = 'petals' | 'rings' | 'aurora' | 'bloom' | 'cloud';
+export type FlowerStyle = 'petals' | 'rings' | 'aurora' | 'cloud';
 export type Settings = { minutes: number; bpm: number; type: BreathType; strength: Strength; flower: FlowerStyle };
 
 export const STRENGTHS: Strength[] = ['soft', 'light', 'medium', 'heavy', 'rigid'];
-export const FLOWERS: FlowerStyle[] = ['petals', 'rings', 'aurora', 'bloom', 'cloud'];
-// 'petals' is the saved id; people see it as Flower.
-export const flowerName = (f: FlowerStyle) => (f === 'petals' ? 'flower' : f);
+export const FLOWERS: FlowerStyle[] = ['petals', 'rings', 'aurora', 'cloud'];
+// 'petals' and 'aurora' are the saved ids; people see them as Flower and Glow.
+const NAMES: Partial<Record<FlowerStyle, string>> = { petals: 'flower', aurora: 'glow' };
+export const flowerName = (f: FlowerStyle) => NAMES[f] ?? f;
 export const MINUTES = [1, 2, 3, 5, 10, 15, 20];
 export const BPM_MIN = 2;
 export const BPM_MAX = 12;
@@ -25,6 +26,7 @@ export function parseSettings(raw: unknown): Settings {
       : defaultBpm(type);
   const saved = o.strength === 'strong' ? 'heavy' : o.strength; // 'strong' was the old name for heavy
   const strength = STRENGTHS.includes(saved as Strength) ? (saved as Strength) : DEFAULTS.strength;
-  const flower = FLOWERS.includes(o.flower as FlowerStyle) ? (o.flower as FlowerStyle) : DEFAULTS.flower;
+  const style = o.flower === 'bloom' ? 'cloud' : o.flower; // Bloom was merged into Cloud
+  const flower = FLOWERS.includes(style as FlowerStyle) ? (style as FlowerStyle) : DEFAULTS.flower;
   return { minutes, bpm, type, strength, flower };
 }
