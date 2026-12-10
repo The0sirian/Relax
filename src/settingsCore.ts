@@ -1,11 +1,11 @@
 import { type BreathType, TYPES, defaultBpm } from './breath/plan.ts';
 
 export type Strength = 'soft' | 'light' | 'medium' | 'heavy' | 'rigid';
-export type FlowerStyle = 'petals' | 'rings' | 'aurora' | 'silk' | 'bloom' | 'dandelion' | 'horizon' | 'cloud';
+export type FlowerStyle = 'petals' | 'rings' | 'aurora' | 'bloom' | 'cloud';
 export type Settings = { minutes: number; bpm: number; type: BreathType; strength: Strength; flower: FlowerStyle };
 
 export const STRENGTHS: Strength[] = ['soft', 'light', 'medium', 'heavy', 'rigid'];
-export const FLOWERS: FlowerStyle[] = ['petals', 'rings', 'aurora', 'silk', 'bloom', 'dandelion', 'horizon', 'cloud'];
+export const FLOWERS: FlowerStyle[] = ['petals', 'rings', 'aurora', 'bloom', 'cloud'];
 export const MINUTES = [1, 2, 3, 5, 10, 15, 20];
 export const BPM_MIN = 2;
 export const BPM_MAX = 12;
