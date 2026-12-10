@@ -1,27 +1,30 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
+import { TopBar } from '@/TopBar';
 
 export default function Thunderspace() {
+  const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return (
     <View style={s.screen}>
-      <Pressable onPress={() => router.back()} hitSlop={12} style={[s.back, { top: insets.top + 8 }]} accessibilityRole="button">
-        <Text style={s.backText}>Home</Text>
-      </Pressable>
-      <Bolt size={96} />
-      <Text style={s.title}>Thunderspace</Text>
-      <Text style={s.note}>Rain, thunder and lightning are coming soon.</Text>
+      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} /></View>
+      <View style={[s.center, { top: height * 0.395 - 48 }]}>
+        <View style={s.bolt}><Bolt size={96} /></View>
+        <Text style={s.title}>Thunderspace</Text>
+        <Text style={s.note}>Rain, thunder and lightning are coming soon.</Text>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 14 },
-  back: { position: 'absolute', left: 24 },
-  backText: { color: '#8e8e93', fontSize: 15 },
+  screen: { flex: 1, backgroundColor: '#000' },
+  top: { position: 'absolute', left: 20, right: 20 },
+  center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 14 },
+  bolt: { width: 96, height: 96 },
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   note: { color: '#8e8e93', fontSize: 14 },
 });

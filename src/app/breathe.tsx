@@ -16,7 +16,8 @@ import { runSession } from '@/breath/runSession';
 import { buildTimeline } from '@/breath/timeline';
 import { FLOWER } from '@/flower/styles';
 import { IMPACT } from '@/impact';
-import { loadSettings, saveSettings } from '@/settings';
+import { cached, loadSettings, saveSettings } from '@/settings';
+import { TopBar } from '@/TopBar';
 import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, flowerName } from '@/settingsCore';
 
 const MINT = '#24dfb2';
@@ -63,8 +64,10 @@ export default function Home() {
   const player = useAudioPlayer(require('../../assets/sounds/chime.wav'));
   const progress = useSharedValue(IDLE_LOW); // flower: 1 open, 0 dot; idle breathing starts at its low point
   const run = useSharedValue(0); // 0 settings showing, 1 session showing
-  const [st, setSt] = useState<Settings>(DEFAULTS);
-  const [ready, setReady] = useState(false);
+  const [st, setSt] = useState<Settings>(cached ?? DEFAULTS);
+  const [ready, setReady] = useState(cached !== null);
+  const shown = useSharedValue(0); // the controls fade in once the start screen has handed over
+  useEffect(() => { shown.set(withTiming(1, { duration: 500, easing: EASE })); }, [shown]);
   const [running, setRunning] = useState(false);
   const [label, setLabel] = useState('Get ready');
   const [left, setLeft] = useState('');
@@ -92,6 +95,13 @@ export default function Home() {
     progress.set(withSequence(withTiming(IDLE_LOW, { duration: 3200, easing: EASE }), idle()));
     run.value = withTiming(0, { duration: 2200 });
     setRunning(false);
+  };
+
+  // Fade out and settle the flower where the start screen picks it up, then go back.
+  const goHome = () => {
+    shown.set(withTiming(0, { duration: 350, easing: EASE }));
+    progress.set(withTiming(IDLE_LOW, { duration: 350, easing: EASE }));
+    setTimeout(() => router.back(), 360);
   };
 
   const begin = () => {
@@ -142,7 +152,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const settingsStyle = useAnimatedStyle(() => ({ opacity: 1 - run.value }));
+  const settingsStyle = useAnimatedStyle(() => ({ opacity: (1 - run.value) * shown.value }));
   const sessionStyle = useAnimatedStyle(() => ({ opacity: run.value }));
 
   if (!ready) return <View style={s.screen} />;
@@ -193,18 +203,8 @@ export default function Home() {
         <Text style={s.about}>{ABOUT[st.type]}</Text>
       </Animated.View>
 
-      <Animated.View pointerEvents={running ? 'none' : 'auto'}
-        style={[s.back, { top: insets.top + 8 }, settingsStyle]}>
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-          <Text style={s.gearText}>Home</Text>
-        </Pressable>
-      </Animated.View>
-
-      <Animated.View pointerEvents={running ? 'none' : 'auto'}
-        style={[s.gear, { top: insets.top + 8 }, settingsStyle]}>
-        <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button">
-          <Text style={s.gearText}>Settings</Text>
-        </Pressable>
+      <Animated.View pointerEvents={running ? 'none' : 'box-none'} style={[s.top, { top: insets.top }, settingsStyle]}>
+        <TopBar onHome={goHome} />
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'auto' : 'none'}
@@ -231,9 +231,7 @@ const s = StyleSheet.create({
   typeOn: { backgroundColor: MINT },
   typeText: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
   typeTextOn: { color: '#000' },
-  back: { position: 'absolute', left: 24 },
-  gear: { position: 'absolute', right: 24 },
-  gearText: { color: '#8e8e93', fontSize: 15 },
+  top: { position: 'absolute', left: 20, right: 20 },
   h: { color: '#8e8e93', fontSize: 11, fontWeight: '600', letterSpacing: 0.6 },
   v: { color: '#f5f5f7', fontSize: 13, fontWeight: '600', width: 142, textAlign: 'right', fontVariant: ['tabular-nums'] },
   slider: { flex: 1, height: 32 },
