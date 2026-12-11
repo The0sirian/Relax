@@ -10,6 +10,31 @@ export const OFTEN = [
   { name: 'Storm', gap: [5, 12] },
 ] as const;
 
+// A recording with rain and thunder in one: two players overlap so it never stops.
+export const FADE = 3; // seconds
+// Volumes of the old and new player, x = 0..1 through the overlap. Rain keeps the same loudness.
+export const crossfade = (x: number) => {
+  const a = (Math.min(Math.max(x, 0), 1) * Math.PI) / 2;
+  return { out: Math.cos(a), in: Math.sin(a) };
+};
+
+// Claps whose light is due after `from` and up to `to`, in seconds since the first play started.
+// A new round starts every `period` seconds. The light leads its thunder like in `timing`, then waits for the speaker.
+export function dueClaps<T extends { t: number; strength: number }>(claps: T[], from: number, to: number, period: number, lag = 0): T[] {
+  const due: T[] = [];
+  const first = Math.max(0, Math.floor(from / period) - 1);
+  for (let k = first; k <= Math.floor(to / period) + 1; k++) {
+    for (const c of claps) {
+      if (c.t >= period) continue; // never reached: the next round has taken over
+      const at = k * period + c.t - (0.4 + (1 - loudness(c.strength)) * 4.8) + lag;
+      if (at > from && at <= to) due.push(c);
+    }
+  }
+  return due;
+}
+// The marker's strength (0..1) on the 0.5..1 scale the lights use.
+export const loudness = (strength: number) => 0.5 + 0.5 * Math.min(Math.max(strength, 0), 1);
+
 // Lightning arrives before its thunder: a loud (near) clap follows quickly, a quiet (far) one later.
 // `hit` is where the clap sits inside its recording; `volume` runs from 0.5 to 1.
 export function timing(volume: number, hit: number): { flash: number; sound: number } {

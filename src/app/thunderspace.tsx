@@ -14,8 +14,9 @@ import { AirPlayButton, speakerDelayMs } from '@/airplay';
 import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
-import { OFTEN, burst, isShake, lightLag, timing } from '@/storm';
+import { FADE, OFTEN, burst, crossfade, dueClaps, isShake, lightLag, loudness, timing } from '@/storm';
 import { TopBar } from '@/TopBar';
+import recording from '../../assets/sounds/storm.claps.json';
 
 const MINT = '#24dfb2';
 // How far into each recording the clap actually hits (measured).
@@ -41,12 +42,12 @@ export default function Thunderspace() {
   const clap1 = useAudioPlayer(require('../../assets/sounds/thunder1.mp3'));
   const clap2 = useAudioPlayer(require('../../assets/sounds/thunder2.mp3'));
   const clap3 = useAudioPlayer(require('../../assets/sounds/thunder3.mp3'));
+  const stormA = useAudioPlayer(require('../../assets/sounds/storm.m4a'));
+  const stormB = useAudioPlayer(require('../../assets/sounds/storm.m4a'));
 
   useEffect(() => {
     if (!playing) return;
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
-    Object.assign(rain, { loop: true });
-    rain.play();
     live.set(withTiming(1, { duration: 600 }));
     const claps = [clap1, clap2, clap3];
     let stopped = false;
@@ -56,24 +57,18 @@ export default function Thunderspace() {
       timers.add(t);
     };
 
-    const thunder = () => {
-      const n = Math.floor(Math.random() * claps.length);
-      const volume = between(0.5, 1); // near and far
-      const when = timing(volume, HITS_MS[n]);
+    // an AirPlay speaker plays late, so everything that lights up waits for it
+    const speakerLag = () => lightLag(speakerDelayMs(), setRef.current.trim);
+
+    // Lights for one clap: `ms` until the screen flashes, the real lights get 300 ms head start.
+    const lightUp = (volume: number, ms: number) => {
       const pulses = burst(volume);
-      // an AirPlay speaker plays late, so everything that lights up waits for it
-      const lag = lightLag(speakerDelayMs(), setRef.current.trim);
-      later(when.sound, () => {
-        Object.assign(claps[n], { volume: 0.4 + 0.6 * volume }); // far ones must still be heard over the rain
-        // A finished clip sits at its end: play only once it has rewound, or nothing is heard.
-        claps[n].seekTo(0).then(() => { if (!stopped) claps[n].play(); }, () => {});
-      });
-      later(when.flash - 300 + lag, () => {
+      later(Math.max(0, ms - 300), () => {
         const now = setRef.current;
         // a light that cannot be reached must not disturb the rain
         if (now.flashes && now.url && now.token) flash(now, pickLights(now.lights, volume), fetch, pulses).catch(() => {});
       });
-      later(when.flash + lag, () => {
+      later(ms, () => {
         const steps = (peak: number) => pulses.flatMap((p) => [
           withTiming(peak, { duration: 40 }),
           withTiming(0, { duration: p.on + p.off - 40 }),
@@ -81,13 +76,71 @@ export default function Thunderspace() {
         strike.set(withSequence(...steps(0.4 + 0.6 * volume)));
         if (setRef.current.screen) white.set(withSequence(...steps(volume * 0.9)));
       });
+    };
+
+    const thunder = () => {
+      const n = Math.floor(Math.random() * claps.length);
+      const volume = between(0.5, 1); // near and far
+      const when = timing(volume, HITS_MS[n]);
+      later(when.sound, () => {
+        Object.assign(claps[n], { volume: 0.4 + 0.6 * volume }); // far ones must still be heard over the rain
+        // A finished clip sits at its end: play only once it has rewound, or nothing is heard.
+        claps[n].seekTo(0).then(() => { if (!stopped) claps[n].play(); }, () => {});
+      });
+      lightUp(volume, when.flash + speakerLag());
       const [min, max] = OFTEN[setRef.current.often].gap;
       later(between(min, max) * 1000, thunder);
     };
-    later(between(2000, 5000), thunder);
+    // The recording has its own thunder: follow its position, flash at the marked claps,
+    // and let the second player take over just before the end.
+    let current = stormA, next = stormB;
+    let round = 0, seen = 0, fading = false;
+    const follow = () => {
+      const length = current.duration;
+      if (!(length > FADE * 2)) return; // not loaded yet
+      const period = length - FADE;
+      const at = current.currentTime;
+      if (!fading && at >= period) {
+        fading = true;
+        Object.assign(next, { volume: 0 });
+        const incoming = next;
+        incoming.seekTo(0).then(() => { if (!stopped) incoming.play(); }, () => {});
+      }
+      if (fading) {
+        const v = crossfade((at - period) / FADE);
+        Object.assign(current, { volume: v.out });
+        Object.assign(next, { volume: v.in });
+        // the old one is done: swap them
+        if (at >= length - 0.15) {
+          current.pause();
+          Object.assign(next, { volume: 1 });
+          [current, next] = [next, current];
+          round++;
+          fading = false;
+          return;
+        }
+      }
+      const now = round * period + at;
+      if (now <= seen) return;
+      const lag = speakerLag() / 1000;
+      for (const c of dueClaps(recording.claps, seen, now, period, lag)) lightUp(loudness(c.strength), 300);
+      seen = now;
+    };
+
+    let ticker: ReturnType<typeof setInterval> | undefined;
+    if (setRef.current.storm) {
+      Object.assign(stormA, { volume: 1 });
+      stormA.seekTo(0).then(() => { if (!stopped) stormA.play(); }, () => {});
+      ticker = setInterval(follow, 100);
+    } else {
+      Object.assign(rain, { loop: true });
+      rain.play();
+      later(between(2000, 5000), thunder);
+    }
 
     return () => {
       stopped = true;
+      clearInterval(ticker);
       timers.forEach(clearTimeout);
       live.set(withTiming(0, { duration: 600 }));
       strike.set(0);
@@ -95,18 +148,18 @@ export default function Thunderspace() {
       const now = setRef.current;
       if (now.url && now.token) settle(now).catch(() => {});
       try {
-        [rain, ...claps].forEach((p) => p.pause());
+        [rain, stormA, stormB, ...claps].forEach((p) => p.pause());
       } catch {
         // leaving the screen may release the players before this runs
       }
     };
-  }, [playing, rain, clap1, clap2, clap3, white]);
+  }, [playing, set.storm, rain, stormA, stormB, clap1, clap2, clap3, white]);
 
   // While it plays, the controls fade to almost nothing. A real shake brings them back for a while.
   const dim = useSharedValue(1);
   const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
-  const [woke, setWoke] = useState(0); // when the controls were last asked for; 0 = not since starting
-  const wake = () => setWoke(Date.now());
+  const [woke, setWoke] = useState(0); // counts the times the controls were asked for; 0 = not since starting
+  const wake = () => setWoke((n) => n + 1);
   useEffect(() => {
     const fade = withTiming(0.1, { duration: 2000 });
     if (!playing) dim.set(withTiming(1, { duration: 300 }));
@@ -116,7 +169,7 @@ export default function Thunderspace() {
   useEffect(() => {
     if (!playing) return;
     Accelerometer.setUpdateInterval(100);
-    const sensor = Accelerometer.addListener((a) => { if (isShake(a)) setWoke(Date.now()); });
+    const sensor = Accelerometer.addListener((a) => { if (isShake(a)) setWoke((n) => n + 1); });
     return () => sensor.remove();
   }, [playing]);
 
@@ -157,10 +210,22 @@ export default function Thunderspace() {
         style={{ position: 'absolute', top: height * 0.395 - bolt / 2, left: (width - bolt) / 2, width: bolt, height: bolt }}
         accessibilityLabel={playing ? 'Stop rain and thunder' : 'Start rain and thunder'} />
       <Animated.View style={[s.panel, { bottom: insets.bottom + 20 }, dimStyle]}>
-        <Text style={s.value}>Thunder: {OFTEN[set.often].name}</Text>
-        <Slider style={s.slider} minimumValue={0} maximumValue={OFTEN.length - 1} step={1} value={set.often}
-          minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
-          onValueChange={(often) => { if (often !== set.often) { Haptics.selectionAsync(); change({ often }); } }} />
+        <View style={s.pills}>
+          {[false, true].map((storm) => (
+            <Pressable key={String(storm)} onPress={() => change({ storm })} style={[s.pill, set.storm === storm && s.roundOn]}
+              accessibilityRole="button" accessibilityState={{ selected: set.storm === storm }}>
+              <Text style={[s.value, set.storm === storm && { color: '#000' }]}>{storm ? 'My storm' : 'Random'}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {!set.storm && (
+          <>
+            <Text style={s.value}>Thunder: {OFTEN[set.often].name}</Text>
+            <Slider style={s.slider} minimumValue={0} maximumValue={OFTEN.length - 1} step={1} value={set.often}
+              minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
+              onValueChange={(often) => { if (often !== set.often) { Haptics.selectionAsync(); change({ often }); } }} />
+          </>
+        )}
         {AirPlayButton && (
           <>
             <Text style={[s.value, { marginTop: 10 }]}>Light delay: auto {set.trim < 0 ? '' : '+'}{set.trim.toFixed(1)} s</Text>
@@ -193,6 +258,8 @@ const s = StyleSheet.create({
   panel: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
   value: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
   slider: { width: '100%', height: 32, marginTop: 6 },
+  pills: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  pill: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 18, backgroundColor: '#1c1c1e' },
   buttons: { flexDirection: 'row', gap: 20, marginTop: 18 },
   round: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
   roundOn: { backgroundColor: MINT },
