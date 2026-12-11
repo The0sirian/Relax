@@ -56,7 +56,7 @@ export function cloud(ids: string[], volume: number, random: () => number = Math
     const pool = fresh.length ? fresh : [...ids];
     const count = Math.min(pool.length, 1 + Math.round(random() * loud));
     last = Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
-    return { ids: last, bright: 30 + Math.round(random() * 70), on: 120, off: 220 + Math.round(random() * 130) };
+    return { ids: last, bright: 30 + Math.round(random() * 70), on: 350, off: 150 + Math.round(random() * 130) };
   });
 }
 

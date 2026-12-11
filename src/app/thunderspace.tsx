@@ -213,7 +213,7 @@ export default function Thunderspace() {
     router.back();
   };
 
-  // off, then flashes, then inside the cloud
+  // off, then flashes, then surrounded
   const nextLights = () => change(!set.flashes ? { flashes: true, cloud: false } : set.cloud ? { flashes: false } : { cloud: true });
 
   const round = (on: boolean, name: 'bolt.fill' | 'bolt.slash' | 'cloud.bolt.fill' | 'iphone', label: string, press: () => void) => (
@@ -255,11 +255,11 @@ export default function Thunderspace() {
           </Pressable>
         )}
         {/* the button has three states, so say which one it is in */}
-        {linked && <Text style={s.mode}>Lights: {!set.flashes ? 'off' : set.cloud ? 'inside the cloud' : 'flashes'}</Text>}
+        {linked && <Text style={s.mode}>Lights: {!set.flashes ? 'off' : set.cloud ? 'surrounded' : 'flashes'}</Text>}
         <View style={s.buttons}>
           {/* not set up yet: the bolt opens the setup, otherwise it switches the lights on and off */}
           {round(lightsOn, !lightsOn ? 'bolt.slash' : set.cloud ? 'cloud.bolt.fill' : 'bolt.fill',
-            !lightsOn ? 'Room lights off' : set.cloud ? 'Room lights: inside the cloud' : 'Room lights: flashes',
+            !lightsOn ? 'Room lights off' : set.cloud ? 'Room lights: surrounded' : 'Room lights: flashes',
             () => (linked ? nextLights() : router.push('/lights')))}
           {round(set.screen, 'iphone', 'Flash the phone screen', () => change({ screen: !set.screen }))}
           {AirPlayButton && (
