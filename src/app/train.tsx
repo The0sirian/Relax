@@ -1,38 +1,60 @@
-import { BlurMask, Canvas, Circle, Group, LinearGradient, Rect, RoundedRect, rect, rrect, vec } from '@shopify/react-native-skia';
-import { useEffect, useState } from 'react';
+import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
+import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { type SharedValue, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, useDerivedValue, useFrameCallback, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
+import type { Look } from '@/haCore';
 import { useClock, useCountdown, useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
 import { Pills, Screen } from '@/shell/ui';
-import { loopOf, ping } from '@/sound';
+import { loopOf, ping, ramp, setVolume } from '@/sound';
 
-type Frame = { x: number; y: number; w: number; h: number };
+const NIGHT: Look = { bright: 6, rgb: [60, 80, 160], fade: 2 };
+const WARM: Look = { bright: 55, rgb: [255, 190, 110], fade: 2 };
+const BRAKE_MS = 9000;
+const STOP_MS = 10000;
+const START_MS = 10000;
 
-// A light outside the window. Far ones are small and slow.
-function Passing({ t, i, frame }: { t: SharedValue<number>; i: number; frame: Frame }) {
-  const near = (i % 3) / 2;
-  const x = useDerivedValue(() => {
-    const span = frame.w + 80;
-    return frame.x + frame.w + 40 - ((t.value * (14 + near * 90) + i * 211) % span);
-  });
-  const y = frame.y + frame.h * (0.42 + 0.4 * ((i * 0.618) % 1));
-  return (
-    <Circle cx={x} cy={y} r={1.5 + near * 3} color={i % 4 ? '#ffd79a' : '#9fd8ff'} opacity={0.45 + near * 0.4}>
-      <BlurMask blur={2 + near * 3} style="solid" />
-    </Circle>
-  );
+// Three rows of pine trees at different distances; far ones are dark blue and slow, near ones black and fast.
+const LAYERS = [
+  { base: 0.62, min: 0.05, max: 0.1, count: 30, color: '#0c1830', speed: 0.2 },
+  { base: 0.72, min: 0.08, max: 0.15, count: 18, color: '#070f1f', speed: 0.45 },
+  { base: 0.88, min: 0.12, max: 0.24, count: 10, color: '#03060d', speed: 1 },
+];
+
+// One row as a path, three screens wide: the same pattern every `w`, so it can scroll round without a seam.
+function row(layer: (typeof LAYERS)[number], w: number, h: number, seed: number) {
+  let r = seed;
+  const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const base = layer.base * h;
+  const trees = Array.from({ length: layer.count }, (_, i) => ({
+    c: ((i + 0.2 + 0.6 * rnd()) / layer.count) * w, h: (layer.min + rnd() * (layer.max - layer.min)) * h,
+  }));
+  let d = `M 0 ${h} L 0 ${base}`;
+  for (let k = 0; k < 3; k++) {
+    for (const { c, h: th } of trees) {
+      const x = c + k * w, half = th * 0.24;
+      d += ` L ${x - half} ${base} L ${x - half * 0.6} ${base - th * 0.45} L ${x - half * 0.8} ${base - th * 0.45}`
+        + ` L ${x} ${base - th} L ${x + half * 0.8} ${base - th * 0.45} L ${x + half * 0.6} ${base - th * 0.45} L ${x + half} ${base}`;
+    }
+  }
+  return `${d} L ${3 * w} ${base} L ${3 * w} ${h} Z`;
 }
+
+type Phase = 'cruise' | 'brake' | 'stop' | 'depart';
 
 export default function NightTrain() {
   const { width, height } = useWindowDimensions();
   const [running, setRunning] = useState(false);
+  const [phase, setPhase] = useState<Phase>('cruise');
   const [{ minutes }, change] = usePrefs('train', { minutes: 30 });
   const t = useClock();
-  const station = useSharedValue(0); // 0..1 while a station goes by
+  const speed = useSharedValue(0); // 0 standing, 1 full speed
+  const pos = useSharedValue(0);
+  const station = useSharedValue(0); // 0..1: the platform is there
   const lamps = useLamps(running, 'train');
   const left = useCountdown(running, minutes, () => setRunning(false));
+  useFrameCallback((f) => { pos.set(pos.get() + speed.get() * 80 * (f.timeSincePreviousFrame ?? 16) / 1000); });
 
   useEffect(() => {
     if (!running) return;
@@ -43,59 +65,104 @@ export default function NightTrain() {
 
   const { set, ids } = lamps;
   const lampKey = ids.join();
-  // Now and then a station: the crossing bell, a bar of light across the window, and the lamps light one after another.
+  // The lamps are in the order they were chosen, as if along the line: they follow the train, they are warm in the station.
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      speed.set(withTiming(0, { duration: 3000 }));
+      station.set(withTiming(0, { duration: 2000 }));
+      return;
+    }
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (ms: number, fn: () => void) => { timers.add(setTimeout(fn, ms)); };
     const rooms = lampKey ? lampKey.split(',') : [];
-    const night = () => set({ bright: 8, rgb: [60, 80, 160], fade: 2 });
-    const pass = () => {
-      ping(require('../../assets/sounds/bell.m4a'), 0.35, 1);
-      later(3000, () => {
-        station.set(0);
-        station.set(withTiming(1, { duration: 6000 }));
-        rooms.forEach((id, i) => {
-          later(i * 1300, () => set({ bright: 55, rgb: [255, 190, 110], fade: 0.8 }, [id]));
-          later(i * 1300 + 1100, () => set({ bright: 8, rgb: [60, 80, 160], fade: 1.5 }, [id]));
-        });
-      });
-      later(40000 + Math.random() * 50000, pass);
+    const spread = (ms: number, look: Look) => rooms.forEach((id, i) => later((i * ms) / rooms.length, () => set(look, [id])));
+    const rails = loopOf(require('../../assets/sounds/train.m4a')).player;
+    const volume = (to: number, ms: number) => {
+      const from = rails.volume;
+      timers.add(ramp(ms, (x) => setVolume(rails, from + (to - from) * x)) as never);
     };
-    later(1500, night);
-    later(12000, pass);
-    return () => timers.forEach(clearTimeout);
-  }, [running, set, lampKey, station]);
 
-  const frame = { x: 28, y: height * 0.17, w: width - 56, h: height * 0.38 };
-  const clip = rrect(rect(frame.x, frame.y, frame.w, frame.h), 36, 36);
-  const barX = useDerivedValue(() => frame.x + frame.w - station.value * (frame.w + 160));
-  const barOpacity = useDerivedValue(() => Math.sin(Math.PI * station.value) * 0.8);
-  const sway = useDerivedValue(() => [{ translateY: Math.sin(t.value * 4.2) * 1.2 + Math.sin(t.value * 2.7) * 0.8 }]);
+    const cruise = () => {
+      setPhase('cruise');
+      const stay = 45000 + Math.random() * 30000;
+      // now and then the lights of the train itself go by the lamps
+      for (let at = 14000; at < stay - 12000; at += 16000 + Math.random() * 8000) {
+        rooms.forEach((id, i) => {
+          later(at + i * 900, () => set({ ...WARM, bright: 35, fade: 0.6 }, [id]));
+          later(at + i * 900 + 900, () => set(NIGHT, [id]));
+        });
+      }
+      later(stay, brake);
+    };
+    const brake = () => {
+      setPhase('brake');
+      ping(require('../../assets/sounds/brake.m4a'), 0.5, 1);
+      speed.set(withTiming(0, { duration: BRAKE_MS, easing: Easing.out(Easing.quad) }));
+      volume(0.12, BRAKE_MS);
+      station.set(withDelay(BRAKE_MS / 2, withTiming(1, { duration: BRAKE_MS / 2 })));
+      spread(BRAKE_MS - 1000, WARM);
+      later(BRAKE_MS, wait);
+    };
+    const wait = () => {
+      setPhase('stop');
+      later(1000, () => set(WARM)); // once more for any lamp that missed it
+      later(STOP_MS, depart);
+    };
+    const depart = () => {
+      ping(require('../../assets/sounds/whistle.m4a'), 0.4, 1);
+      later(2500, () => {
+        setPhase('depart');
+        speed.set(withTiming(1, { duration: START_MS, easing: Easing.in(Easing.quad) }));
+        volume(1, START_MS);
+        station.set(withTiming(0, { duration: START_MS / 2 }));
+        spread(START_MS - 1000, NIGHT);
+        later(START_MS, cruise);
+      });
+    };
+
+    speed.set(withTiming(1, { duration: 4000 }));
+    later(1500, () => set(NIGHT));
+    cruise();
+    return () => timers.forEach((id) => { clearTimeout(id); clearInterval(id); });
+  }, [running, set, lampKey, speed, station]);
+
+  const paths = useMemo(() => LAYERS.map((l, i) => row(l, width, height, 7 + i * 13)), [width, height]);
+  const sway = useDerivedValue(() => [{ translateY: (Math.sin(t.value * 4.2) * 1.2 + Math.sin(t.value * 2.7) * 0.8) * (0.2 + 0.8 * speed.value) }]);
+  const platform = useDerivedValue(() => station.value);
+  const glow = useDerivedValue(() => station.value * 0.85);
   const art = (
     <Canvas style={{ width, height }}>
+      <Rect x={0} y={0} width={width} height={height}>
+        <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={['#03060f', '#0b1530', '#101c3a']} />
+      </Rect>
+      <Circle cx={width * 0.76} cy={height * 0.17} r={22} color="#e9f0ff" opacity={0.85}>
+        <BlurMask blur={7} style="solid" />
+      </Circle>
       <Group transform={sway}>
-        <Group clip={clip}>
-          <Rect x={frame.x} y={frame.y} width={frame.w} height={frame.h}>
-            <LinearGradient start={vec(0, frame.y)} end={vec(0, frame.y + frame.h)} colors={['#050a1a', '#0d1830', '#03060d']} />
-          </Rect>
-          <Circle cx={frame.x + frame.w * 0.76} cy={frame.y + frame.h * 0.18} r={18} color="#e9f0ff" opacity={0.85}>
-            <BlurMask blur={6} style="solid" />
-          </Circle>
-          {Array.from({ length: 22 }, (_, i) => <Passing key={i} t={t} i={i} frame={frame} />)}
-          <Rect x={barX} y={frame.y} width={70} height={frame.h} color="#ffc987" opacity={barOpacity}>
-            <BlurMask blur={30} style="normal" />
-          </Rect>
-        </Group>
-        <RoundedRect x={frame.x} y={frame.y} width={frame.w} height={frame.h} r={36} color="#2c2c2e" style="stroke" strokeWidth={3} />
+        {LAYERS.map((l, i) => <Row key={i} d={paths[i]} color={l.color} factor={l.speed} pos={pos} w={width} />)}
+        <Rect x={0} y={height * 0.9} width={width} height={height * 0.1} color="#14141a" opacity={platform} />
+        {[0.18, 0.5, 0.82].map((x) => (
+          <Group key={x} opacity={glow}>
+            <Rect x={width * x - 1.5} y={height * 0.7} width={3} height={height * 0.2} color="#2a2a30" />
+            <Circle cx={width * x} cy={height * 0.7} r={14} color="#ffc987"><BlurMask blur={14} style="normal" /></Circle>
+          </Group>
+        ))}
       </Group>
     </Canvas>
   );
 
+  const hint = !running ? 'Touch the night to leave'
+    : phase === 'brake' ? 'Arriving at the station'
+    : phase === 'stop' ? 'At the station' : `${Math.ceil(left / 60000)} min to your stop`;
   return (
-    <Screen title="Night Train" hint={running ? `${Math.ceil(left / 60000)} min to your stop` : 'Touch the window to leave'} art={art}
+    <Screen title="Night Train" hint={hint} art={art}
       running={running} onToggle={() => setRunning((v) => !v)} lamps={lamps}
       controls={<Pills value={minutes} onPick={(v) => change({ minutes: v })}
         options={[15, 30, 60].map((v) => ({ value: v, label: `${v} min` }))} />} />
   );
+}
+
+function Row({ d, color, factor, pos, w }: { d: string; color: string; factor: number; pos: ReturnType<typeof useSharedValue<number>>; w: number }) {
+  const move = useDerivedValue(() => [{ translateX: -((pos.value * factor) % w) }]);
+  return <Path path={d} color={color} transform={move} />;
 }

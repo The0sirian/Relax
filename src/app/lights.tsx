@@ -98,6 +98,7 @@ export default function Lights() {
         <Text style={s.btnText}>Connect</Text>
       </Pressable>
       </>}
+      {app === 'train' && <Text style={s.note}>The train passes the lamps in the order you switch them on: first the lamp the train reaches first.</Text>}
       {!!note && <Text style={s.note}>{note}</Text>}
       {rooms.map((room) => {
         const inRoom = lights.filter((l) => l.room === room);
@@ -113,7 +114,9 @@ export default function Lights() {
             </Pressable>
             {shown && inRoom.map((l) => (
               <View key={l.id} style={s.row}>
-                <Text style={s.light} numberOfLines={1}>{l.name}</Text>
+                <Text style={s.light} numberOfLines={1}>
+                  {app === 'train' && picked.includes(l.id) ? `${picked.indexOf(l.id) + 1}.  ` : ''}{l.name}
+                </Text>
                 <Switch value={picked.includes(l.id)} onValueChange={(on) => toggle(l.id, on)} trackColor={{ true: MINT }} />
               </View>
             ))}
