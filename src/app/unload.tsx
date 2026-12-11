@@ -14,7 +14,7 @@ import { TopBar } from '@/TopBar';
 const AWAY_MS = 6500;
 const FONT = matchFont({ fontFamily: 'Helvetica', fontSize: 22 });
 
-type Star = { x: number; y: number; delay: number; rise: number; sway: number; r: number; tint: string };
+type Star = { x: number; y: number; delay: number; life: number; rise: number; sway: number; r: number; tint: string };
 type Glyph = { ch: string; x: number; y: number; delay: number };
 
 // The text is drawn again letter by letter in the same place. Each letter fades away and, as it does, leaves stars
@@ -28,17 +28,18 @@ const progress = (t: SharedValue<number>, delay: number, span: number) => {
 function Letter({ t, g, at }: { t: SharedValue<number>; g: Glyph; at: LayoutRectangle }) {
   const opacity = useDerivedValue(() => 1 - progress(t, g.delay, 0.12));
   const y = useDerivedValue(() => at.y + g.y - 5 * progress(t, g.delay, 0.12));
-  return <SkText x={at.x + g.x} y={y} text={g.ch} font={FONT} color="#f5f5f7" opacity={opacity} />;
+  const x = useDerivedValue(() => at.x + g.x + 10 * progress(t, g.delay, 0.12));
+  return <SkText x={x} y={y} text={g.ch} font={FONT} color="#f5f5f7" opacity={opacity} />;
 }
 
 function Spark({ t, star, at }: { t: SharedValue<number>; star: Star; at: LayoutRectangle }) {
-  const p = useDerivedValue(() => progress(t, star.delay, 1 - star.delay));
-  const x = useDerivedValue(() => at.x + star.x + star.sway * p.value + 8 * Math.sin(p.value * 5 + star.y));
-  const y = useDerivedValue(() => at.y + star.y - star.rise * Math.pow(p.value, 1.4));
-  const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 6) * (1 - p.value) * (0.6 + 0.4 * Math.sin(p.value * 14 + star.x))));
+  const p = useDerivedValue(() => progress(t, star.delay, star.life));
+  const x = useDerivedValue(() => at.x + star.x + star.sway * p.value);
+  const y = useDerivedValue(() => at.y + star.y - star.rise * Math.pow(p.value, 1.3) + 5 * Math.sin(p.value * 9 + star.x));
+  const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 14) * (1 - p.value * p.value * p.value)));
   return (
     <Circle cx={x} cy={y} r={star.r} color={star.tint} opacity={opacity}>
-      <BlurMask blur={star.r * 1.5} style="normal" />
+      <BlurMask blur={0.8} style="normal" />
     </Circle>
   );
 }
@@ -85,11 +86,11 @@ export default function Unload() {
         x += w;
       });
     });
-    const each = Math.min(4, Math.max(1, Math.round(450 / Math.max(1, letters.length))));
+    const each = Math.min(6, Math.max(2, Math.round(700 / Math.max(1, letters.length))));
     setGlyphs(letters);
     setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
-      x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.08 * Math.random(),
-      rise: 90 + Math.random() * 380, sway: (Math.random() - 0.5) * 160, r: 0.7 + Math.random() * 1.4, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+      x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.06 * Math.random(),
+      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: Math.random() < 0.9 ? 60 + Math.random() * 360 : -(30 + Math.random() * 120), r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
     }))));
   };
 
