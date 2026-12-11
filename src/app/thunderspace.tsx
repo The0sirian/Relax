@@ -45,6 +45,8 @@ export default function Thunderspace() {
   const stormA = useAudioPlayer(require('../../assets/sounds/storm.m4a'));
   const stormB = useAudioPlayer(require('../../assets/sounds/storm.m4a'));
 
+  const nearEnd = useRef(false); // testing: start the storm just before it loops
+
   useEffect(() => {
     if (!playing) return;
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
@@ -131,7 +133,10 @@ export default function Thunderspace() {
     if (setRef.current.storm) {
       Object.assign(stormA, { volume: 1 });
       // follow only once it has rewound: the old position would fire every clap before it at once
-      stormA.seekTo(0).then(() => {
+      const from = nearEnd.current ? Math.max(0, stormA.duration - FADE - 15) || 0 : 0;
+      nearEnd.current = false;
+      seen = from;
+      stormA.seekTo(from).then(() => {
         if (stopped) return;
         stormA.play();
         ticker = setInterval(follow, 100);
@@ -238,6 +243,12 @@ export default function Thunderspace() {
               onValueChange={(v) => { setSet({ ...set, trim: Math.round(v * 10) / 10 }); if (playing) wake(); }}
               onSlidingComplete={(v) => change({ trim: Math.round(v * 10) / 10 })} />
           </>
+        )}
+        {/* only while developing, never in a real build */}
+        {__DEV__ && set.storm && !playing && (
+          <Pressable onPress={() => { nearEnd.current = true; setWoke(0); setPlaying(true); }} hitSlop={10} accessibilityRole="button">
+            <Text style={[s.value, { color: MINT }]}>Test: start 15 s before the loop</Text>
+          </Pressable>
         )}
         <View style={s.buttons}>
           {/* not set up yet: the bolt opens the setup, otherwise it switches the lights on and off */}
