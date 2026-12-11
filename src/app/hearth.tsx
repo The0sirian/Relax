@@ -26,7 +26,7 @@ function Tongue({ t, burn, i, cx, base, size }: {
   const f = TONGUES[i];
   const rect = useDerivedValue(() => {
     const a = t.value * f.speed + i * 2;
-    const h = size * f.h * burn.value * (1 + 0.14 * Math.sin(a * 2.3) + 0.07 * Math.sin(a * 5.1));
+    const h = size * f.h * burn.value * (1 + 0.14 * Math.sin(a * 2.3) + 0.09 * Math.sin(a * 5.1 + 1) + 0.06 * Math.sin(a * 8.9 + 2) + 0.05 * Math.sin(a * 0.7));
     const w = size * f.w * (0.6 + 0.4 * burn.value) * (1 + 0.1 * Math.sin(a * 3.7));
     const x = cx + size * f.x + size * 0.04 * Math.sin(a * 1.9) - w / 2;
     return { x, y: base - h, width: w, height: h };
@@ -40,7 +40,7 @@ function Ember({ t, burn, i, cx, base, size }: {
   const life = useDerivedValue(() => (t.value * (0.16 + (i % 5) * 0.03) + i * 0.137) % 1);
   const x = useDerivedValue(() => cx + size * 0.35 * Math.sin(i * 7.3) + size * 0.08 * Math.sin(t.value * 2 + i));
   const y = useDerivedValue(() => base - size * 0.3 - size * 1.3 * life.value);
-  const opacity = useDerivedValue(() => (1 - life.value) * burn.value);
+  const opacity = useDerivedValue(() => Math.min(1, life.value * 6) * (1 - life.value) * burn.value);
   return <Circle cx={x} cy={y} r={1.6 + (i % 3)} color="#ffb259" opacity={opacity} />;
 }
 
@@ -73,14 +73,19 @@ export default function Hearth() {
     return () => shower.stop();
   }, [running, rain]);
 
-  const { set } = lamps;
+  const { set, ids } = lamps;
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => {
-      set({ bright: (22 + Math.random() * 34) * burn.get(), rgb: [255, 90 + Math.round(Math.random() * 60), 15], fade: 0.6 });
-    }, 750);
-    return () => clearInterval(timer);
-  }, [running, set, burn]);
+    let timer: ReturnType<typeof setTimeout>;
+    // one random lamp at a time, at random moments, so no two lamps move together
+    const flick = () => {
+      const lamp = ids[Math.floor(Math.random() * ids.length)];
+      if (lamp) set({ bright: (10 + Math.random() * 50) * burn.get(), rgb: [255, 70 + Math.round(Math.random() * 90), 10], fade: 0.4 + Math.random() }, [lamp]);
+      timer = setTimeout(flick, 250 + Math.random() * 600);
+    };
+    flick();
+    return () => clearTimeout(timer);
+  }, [running, set, burn, ids]);
 
   const cx = width / 2, base = height * 0.52, size = width * 0.62;
   const glow = useDerivedValue(() => (0.2 + 0.04 * Math.sin(t.value * 3.1) + 0.03 * Math.sin(t.value * 7.7)) * burn.value);
