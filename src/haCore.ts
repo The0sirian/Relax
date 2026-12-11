@@ -117,7 +117,7 @@ let restoring: Promise<unknown> = Promise.resolve(); // the session before may s
 export function ambient(ha: Ha, ids: string[], send: Send = fetch, settleMs = 700) {
   const off0: string[] = [];
   let stopped = false;
-  let busy = false;
+  const busy = new Set<string>();
   const ready = restoring.then(async () => {
     await Promise.all(ids.map((id) => call(ha, `states/${id}`, undefined, send)
       .then((s) => { if (s.state === 'off') off0.push(id); }, () => {})));
@@ -127,11 +127,13 @@ export function ambient(ha: Ha, ids: string[], send: Send = fetch, settleMs = 70
   let tail: Promise<unknown> = ready;
   return {
     set({ bright, rgb, fade }: Look, lamps: string[] = ids) {
-      if (busy || stopped || !lamps.length) return;
-      busy = true;
-      tail = ready.then((ok) => ok && call(ha, 'services/light/turn_on',
-        { entity_id: lamps, brightness_pct: Math.max(1, Math.round(bright)), rgb_color: rgb, transition: fade }, send))
-        .catch(() => {}).finally(() => { busy = false; });
+      const free = lamps.filter((id) => !busy.has(id)); // a lamp still being sent to drops the new look
+      if (stopped || !free.length) return;
+      free.forEach((id) => busy.add(id));
+      const sent = ready.then((ok) => ok && call(ha, 'services/light/turn_on',
+        { entity_id: free, brightness_pct: Math.max(1, Math.round(bright)), rgb_color: rgb, transition: fade }, send))
+        .catch(() => {}).finally(() => free.forEach((id) => busy.delete(id)));
+      tail = Promise.all([tail, sent]);
     },
     stop() {
       if (stopped) return restoring;

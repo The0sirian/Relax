@@ -12,7 +12,8 @@ import { isShake } from '@/storm';
 // Seconds since the screen opened, for drawings that move on their own.
 export function useClock() {
   const t = useSharedValue(0);
-  useFrameCallback((f) => { t.set(f.timeSinceFirstFrame / 1000); });
+  // adds up the time of each frame (the first-frame time seemed to restart every 2 s on the phone)
+  useFrameCallback((f) => { t.set(t.get() + (f.timeSincePreviousFrame ?? 16) / 1000); });
   return t;
 }
 

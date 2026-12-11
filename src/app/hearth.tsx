@@ -76,15 +76,14 @@ export default function Hearth() {
   const { set, ids } = lamps;
   useEffect(() => {
     if (!running) return;
-    let timer: ReturnType<typeof setTimeout>;
-    // one random lamp at a time, at random moments, so no two lamps move together
-    const flick = () => {
-      const lamp = ids[Math.floor(Math.random() * ids.length)];
-      if (lamp) set({ bright: (10 + Math.random() * 50) * burn.get(), rgb: [255, 70 + Math.round(Math.random() * 90), 10], fade: 0.4 + Math.random() }, [lamp]);
-      timer = setTimeout(flick, 250 + Math.random() * 600);
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    // every lamp has its own endless flicker, so no two move together
+    const flick = (lamp: string) => {
+      set({ bright: (10 + Math.random() * 50) * burn.get(), rgb: [255, 70 + Math.round(Math.random() * 90), 10], fade: 0.3 + Math.random() * 0.7 }, [lamp]);
+      timers.add(setTimeout(() => flick(lamp), 300 + Math.random() * 700));
     };
-    flick();
-    return () => clearTimeout(timer);
+    ids.forEach((lamp) => timers.add(setTimeout(() => flick(lamp), 1500 + Math.random() * 800))); // after the lamps are remembered
+    return () => timers.forEach(clearTimeout);
   }, [running, set, burn, ids]);
 
   const cx = width / 2, base = height * 0.52, size = width * 0.62;
