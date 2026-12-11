@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { type Light, cleanUrl, flash, getLights, settle } from '@/haCore';
 import { type Lamps, loadLamps, saveLamps } from '@/lampPrefs';
+import { usePrefs } from '@/shell/prefs';
+import { Pills } from '@/shell/ui';
 
 const MINT = '#24dfb2';
 
@@ -43,6 +45,7 @@ export default function Lights() {
     if (own) loadLamps(app).then(setMine);
   }, [app, own]);
   const picked = own ? mine.picks : ha.lights;
+  const [train, changeTrain] = usePrefs('train', { minutes: 30, kind: 'modern' });
 
   const toggle = (id: string, on: boolean) => {
     const picks = on ? [...picked, id] : picked.filter((l) => l !== id);
@@ -98,6 +101,13 @@ export default function Lights() {
         <Text style={s.btnText}>Connect</Text>
       </Pressable>
       </>}
+      {app === 'train' && (
+        <View style={{ marginTop: 18 }}>
+          <Text style={s.h}>TRAIN</Text>
+          <Pills value={train.kind} onPick={(kind) => changeTrain({ kind })}
+            options={[{ value: 'modern', label: 'Modern' }, { value: 'steam', label: 'Steam' }]} />
+        </View>
+      )}
       {app === 'train' && <Text style={s.note}>The train passes the lamps in the order you switch them on: first the lamp the train reaches first.</Text>}
       {!!note && <Text style={s.note}>{note}</Text>}
       {rooms.map((room) => {

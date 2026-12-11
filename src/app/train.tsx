@@ -1,13 +1,20 @@
 import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { Easing, useDerivedValue, useFrameCallback, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { type SharedValue, Easing, useDerivedValue, useFrameCallback, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import type { Look } from '@/haCore';
 import { useClock, useCountdown, useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
 import { Pills, Screen } from '@/shell/ui';
 import { loopOf, ping, ramp, setVolume } from '@/sound';
+
+// Chosen with the gear: the modern train hums and sounds a horn, the steam train chuffs and has a steam whistle.
+const SOUNDS = {
+  modern: { rails: require('../../assets/sounds/train.m4a'), brake: require('../../assets/sounds/brake.m4a'), whistle: require('../../assets/sounds/whistle.m4a') },
+  steam: { rails: require('../../assets/sounds/steam.m4a'), brake: require('../../assets/sounds/steambrake.m4a'), whistle: require('../../assets/sounds/steamwhistle.m4a') },
+};
+export type Kind = keyof typeof SOUNDS;
 
 const NIGHT: Look = { bright: 6, rgb: [60, 80, 160], fade: 2 };
 const WARM: Look = { bright: 55, rgb: [255, 190, 110], fade: 2 };
@@ -47,7 +54,9 @@ export default function NightTrain() {
   const { width, height } = useWindowDimensions();
   const [running, setRunning] = useState(false);
   const [phase, setPhase] = useState<Phase>('cruise');
-  const [{ minutes }, change] = usePrefs('train', { minutes: 30 });
+  const [{ minutes, kind: chosen }, change] = usePrefs('train', { minutes: 30, kind: 'modern' });
+  const kind: Kind = chosen === 'steam' ? 'steam' : 'modern';
+  const sound = SOUNDS[kind];
   const t = useClock();
   const speed = useSharedValue(0); // 0 standing, 1 full speed
   const pos = useSharedValue(0);
@@ -58,10 +67,10 @@ export default function NightTrain() {
 
   useEffect(() => {
     if (!running) return;
-    const rails = loopOf(require('../../assets/sounds/train.m4a'));
+    const rails = loopOf(sound.rails);
     rails.start();
     return () => rails.stop();
-  }, [running]);
+  }, [running, sound]);
 
   const { set, ids } = lamps;
   const lampKey = ids.join();
@@ -76,7 +85,7 @@ export default function NightTrain() {
     const later = (ms: number, fn: () => void) => { timers.add(setTimeout(fn, ms)); };
     const rooms = lampKey ? lampKey.split(',') : [];
     const spread = (ms: number, look: Look) => rooms.forEach((id, i) => later((i * ms) / rooms.length, () => set(look, [id])));
-    const rails = loopOf(require('../../assets/sounds/train.m4a')).player;
+    const rails = loopOf(sound.rails).player;
     const volume = (to: number, ms: number) => {
       const from = rails.volume;
       timers.add(ramp(ms, (x) => setVolume(rails, from + (to - from) * x)) as never);
@@ -96,7 +105,7 @@ export default function NightTrain() {
     };
     const brake = () => {
       setPhase('brake');
-      ping(require('../../assets/sounds/brake.m4a'), 0.5, 1);
+      ping(sound.brake, 0.5, 1);
       speed.set(withTiming(0, { duration: BRAKE_MS, easing: Easing.out(Easing.quad) }));
       volume(0.12, BRAKE_MS);
       station.set(withDelay(BRAKE_MS / 2, withTiming(1, { duration: BRAKE_MS / 2 })));
@@ -109,7 +118,7 @@ export default function NightTrain() {
       later(STOP_MS, depart);
     };
     const depart = () => {
-      ping(require('../../assets/sounds/whistle.m4a'), 0.4, 1);
+      ping(sound.whistle, 0.4, 1);
       later(2500, () => {
         setPhase('depart');
         speed.set(withTiming(1, { duration: START_MS, easing: Easing.in(Easing.quad) }));
@@ -124,7 +133,7 @@ export default function NightTrain() {
     later(1500, () => set(NIGHT));
     cruise();
     return () => timers.forEach((id) => { clearTimeout(id); clearInterval(id); });
-  }, [running, set, lampKey, speed, station]);
+  }, [running, set, lampKey, speed, station, sound]);
 
   const paths = useMemo(() => LAYERS.map((l, i) => row(l, width, height, 7 + i * 13)), [width, height]);
   const sway = useDerivedValue(() => [{ translateY: (Math.sin(t.value * 4.2) * 1.2 + Math.sin(t.value * 2.7) * 0.8) * (0.2 + 0.8 * speed.value) }]);
@@ -140,6 +149,7 @@ export default function NightTrain() {
       </Circle>
       <Group transform={sway}>
         {LAYERS.map((l, i) => <Row key={i} d={paths[i]} color={l.color} factor={l.speed} pos={pos} w={width} />)}
+        {kind === 'steam' && Array.from({ length: 7 }, (_, i) => <Smoke key={i} i={i} t={t} speed={speed} width={width} height={height} />)}
         <Rect x={0} y={height * 0.9} width={width} height={height * 0.1} color="#14141a" opacity={platform} />
         {[0.18, 0.5, 0.82].map((x) => (
           <Group key={x} opacity={glow}>
@@ -160,6 +170,16 @@ export default function NightTrain() {
       controls={<Pills value={minutes} onPick={(v) => change({ minutes: v })}
         options={[15, 30, 60].map((v) => ({ value: v, label: `${v} min` }))} />} />
   );
+}
+
+// Smoke from the engine: puffs rise and drift back, faster when the train is.
+function Smoke({ i, t, speed, width, height }: { i: number; t: SharedValue<number>; speed: SharedValue<number>; width: number; height: number }) {
+  const life = useDerivedValue(() => (t.value * 0.12 + i / 7) % 1);
+  const x = useDerivedValue(() => width * (0.82 - 0.7 * life.value * (0.3 + 0.7 * speed.value)));
+  const y = useDerivedValue(() => height * (0.5 - 0.22 * life.value));
+  const r = useDerivedValue(() => 10 + 46 * life.value);
+  const opacity = useDerivedValue(() => 0.22 * Math.sin(Math.PI * life.value) * (0.3 + 0.7 * speed.value));
+  return <Circle cx={x} cy={y} r={r} color="#8d95a8" opacity={opacity}><BlurMask blur={18} style="normal" /></Circle>;
 }
 
 function Row({ d, color, factor, pos, w }: { d: string; color: string; factor: number; pos: ReturnType<typeof useSharedValue<number>>; w: number }) {
