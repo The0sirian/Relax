@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
@@ -34,7 +34,10 @@ const MORE: { path: '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ri
 ];
 
 // Hearth and Night Train grow a view of their own scene, not an icon.
-const isScene = (app: App) => app === 'hearth' || app === 'train';
+const isScene = (app: App) => {
+  'worklet'; // also called from the animated styles
+  return app === 'hearth' || app === 'train';
+};
 const NAMES: Record<App, string> = { breathe: 'Breathe', thunderspace: 'Thunderspace', hearth: 'Hearth', train: 'Night Train' };
 const OPEN_MS = 700;
 const EASE = Easing.inOut(Easing.sin);
@@ -90,13 +93,13 @@ export default function Home() {
   };
 
   const Comp = FLOWER[flower];
-  const side = Math.floor((width - 40 - 28) / 3); // every tile is a square
+  const side = Math.floor((width - 40 - 14) / 2); // every tile is a square, two to a row
   const size = side * 0.5;
   const bolt = size * 0.65;
   // Where a scene sits on its screen, and how small it is in its tile: scaled about its middle, with `at` moved to the tile centre.
   const SCENE = {
     hearth: { at: { x: width / 2, y: height * 0.52 - width * 0.62 * 0.35 }, k0: (side * 0.6) / (width * 0.62 * 1.2) },
-    train: { at: { x: width / 2, y: height * 0.7 }, k0: 0.3 },
+    train: { at: { x: width / 2, y: height * 0.7 }, k0: side / 360 },
   };
   // Where each sub-app draws its icon.
   // The bolt fills its box more than the flower does, so 70% looks about the same size.
@@ -180,7 +183,7 @@ export default function Home() {
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><TileGlow size={{ w: width, h: height }} /></View>
       <Animated.View style={[s.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }, rest]}>
         <View style={s.barSpace} />
-        <View style={s.grid}>
+        <ScrollView contentContainerStyle={s.grid} showsVerticalScrollIndicator={false}>
           {tile('breathe', 'Breathe',
             <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>)}
           {tile('thunderspace', 'Thunderspace',
@@ -194,7 +197,7 @@ export default function Home() {
               <Text style={s.name}>{app.name}</Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       </Animated.View>
       {/* The sub-app's own texts lie exactly over the ones in here. */}
       {morph && (
@@ -245,9 +248,9 @@ export default function Home() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   content: { flex: 1, paddingHorizontal: 20, gap: 14 },
-  grid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 14 },
+  grid: { flexGrow: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 14, paddingBottom: 12 },
   box: { borderRadius: 22, backgroundColor: 'rgba(12,12,14,0.6)', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 8, overflow: 'hidden' },
-  name: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
+  name: { color: '#f5f5f7', fontSize: 16, fontWeight: '600' },
   overlay: { position: 'absolute', bottom: 8, textShadowColor: '#000', textShadowRadius: 6 },
   abs: { position: 'absolute' },
   sheet: { overflow: 'hidden', borderWidth: 1 },
