@@ -106,7 +106,7 @@ export function RipplesIcon({ size }: { size: number }) {
 // A flame of three layers, with a glow that crackles.
 export function HearthIcon({ size }: { size: number }) {
   const t = useClock();
-  const glow = useDerivedValue(() => 0.28 + 0.14 * Math.sin(t.value * 9) * Math.sin(t.value * 3.3 + 1) + 0.06 * Math.sin(t.value * 17));
+  const glow = useDerivedValue(() => 0.28 + 0.06 * Math.sin(t.value * 9) * Math.sin(t.value * 3.3 + 1) + 0.025 * Math.sin(t.value * 17));
   const flame = 'M12 2 C14 6 19 9 19 15 A7 7 0 0 1 5 15 C5 11 8 9 9 6 C10 8 11 8.5 12 2 Z';
   const layer = (scale: number, color: string, opacity: number) => (
     <Group transform={[{ translateY: 22 * (1 - scale) }, { translateX: 12 * (1 - scale) }, { scale }]}>
@@ -115,7 +115,7 @@ export function HearthIcon({ size }: { size: number }) {
   );
   return (
     <IconCanvas size={size} bleed={0.9}>
-      <Circle cx={12} cy={15} r={13} color={A} opacity={glow}><BlurMask blur={9} style="normal" /></Circle>
+      <Circle cx={12} cy={15} r={9} color={A} opacity={glow}><BlurMask blur={6} style="normal" /></Circle>
       {layer(1, A, 0.55)}
       {layer(0.78, B, 0.55)}
       {layer(0.5, C, 0.7)}
