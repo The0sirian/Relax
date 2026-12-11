@@ -38,8 +38,8 @@ assert.equal(count(r.events, 'holdOut'), 4);
 
 r = buildTimeline('478', defaultBpm('478'), 1);
 assert.equal(count(r.events, 'in'), 3);
-assert.equal(count(r.events, 'holdOut'), 0);
-assert.ok(Math.abs(r.totalMs - 57000) < 1e-6);
+assert.equal(count(r.events, 'holdOut'), 3);
+assert.ok(Math.abs(r.totalMs - 63000) < 1e-6);
 
 r = buildTimeline('relax', 3, 1); // one 20 s cycle fits 3 times
 assert.equal(count(r.events, 'in'), 3);
@@ -48,5 +48,5 @@ const after = (ev) => { const t = ev.filter((e) => e.kind === 'tap').map((e) => 
   return ev.filter((e) => e.kind === 'phase' && e.phase.startsWith('hold'))
     .filter((h) => t.some((u) => Math.abs(u - h.t - DOUBLE_MS) < 1e-6)).length; };
 assert.equal(after(buildTimeline('box', 4, 1).events), 8);
-assert.equal(after(buildTimeline('478', defaultBpm('478'), 1).events), 3); // no pause after the out-breath
+assert.equal(after(buildTimeline('478', defaultBpm('478'), 1).events), 6);
 console.log('timeline ok');

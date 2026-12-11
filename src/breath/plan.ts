@@ -20,10 +20,11 @@ export const defaultBpm = (t: BreathType) => DEFAULT_BPM[t];
 export function phasesOf(t: BreathType, bpm: number): Phases {
   const [a, b, c, d] = RATIO[t];
   const cycle = 60000 / bpm;
+  // 4-7-8 gets 2 s on top of its counts, so the end of the out-breath is clear.
   // Regular and Relax get a short rest after each breath (up to 1.5 s, at most 15% of the cycle).
   const rest = t === 'regular' || t === 'relax' ? Math.min(1500, cycle * 0.15) : 0;
   const unit = (cycle - 2 * rest) / (a + b + c + d);
-  return { inMs: a * unit, holdInMs: b * unit + rest, outMs: c * unit, holdOutMs: d * unit + rest };
+  return { inMs: a * unit, holdInMs: b * unit + rest, outMs: c * unit, holdOutMs: d * unit + rest + (t === '478' ? 2000 : 0) };
 }
 
 export function cyclesFor(minutes: number, cycleMs: number): number {

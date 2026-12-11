@@ -5,7 +5,7 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} vs $
 const sum = (p) => p.inMs + p.holdInMs + p.outMs + p.holdOutMs;
 
 let p = phasesOf('478', defaultBpm('478'));
-near(p.inMs, 4000, '478 in'); near(p.holdInMs, 7000, '478 hold'); near(p.outMs, 8000, '478 out'); near(p.holdOutMs, 0, '478 hold2');
+near(p.inMs, 4000, '478 in'); near(p.holdInMs, 7000, '478 hold'); near(p.outMs, 8000, '478 out'); near(p.holdOutMs, 2000, '478 pause');
 
 p = phasesOf('box', 4);
 for (const k of ['inMs', 'holdInMs', 'outMs', 'holdOutMs']) near(p[k], 3750, 'box ' + k);
@@ -20,7 +20,7 @@ near(p.outMs, 5400, 'relax out'); near(p.holdOutMs, 1500, 'relax rest 2');
 p = phasesOf('regular', 12); // fast: rest shrinks to 15% of the 5 s cycle
 near(p.holdInMs, 750, 'regular fast rest');
 
-for (const t of TYPES) for (const bpm of [3, 5, 6.5, 10]) near(sum(phasesOf(t, bpm)), 60000 / bpm, `${t} sum`);
+for (const t of TYPES) for (const bpm of [3, 5, 6.5, 10]) near(sum(phasesOf(t, bpm)), 60000 / bpm + (t === '478' ? 2000 : 0), `${t} sum`);
 
 assert.equal(cyclesFor(5, 10000), 30);
 assert.equal(cyclesFor(1, 19000), 3);
