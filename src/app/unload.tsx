@@ -123,8 +123,8 @@ export default function Unload() {
         <>
           {/* gone as soon as the text is let go: nothing invisible is left to select */}
           {phase === 'write' && <View style={s.middle} pointerEvents="box-none">
-            {/* the return key lets it go; the input itself is invisible, so no caret or selection shows */}
-            <TextInput style={[s.said, { opacity: 0 }]} value={text} onChangeText={setText}
+            {/* the return key lets it go; the input is practically invisible (iOS ignores touches on a fully invisible view), so no caret shows */}
+            <TextInput style={[s.said, { color: 'transparent', opacity: 0.02 }]} autoFocus value={text} onChangeText={setText}
               multiline submitBehavior="submit" returnKeyType="done" onSubmitEditing={release} keyboardAppearance="dark" accessibilityLabel="Your worry" />
           </View>}
           {phase === 'write' && !text && (
