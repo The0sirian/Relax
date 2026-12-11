@@ -1,4 +1,5 @@
-import { BlurMask, Canvas, Circle, Group, Oval } from '@shopify/react-native-skia';
+import { Wrap } from '@/Wrap';
+import { BlurMask, Circle, Group, Oval } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 // Tongues of flame: where, how wide, how tall (shares of the fire's size), colour and pace.
@@ -38,11 +39,11 @@ function Ember({ t, burn, i, cx, base, size }: {
 }
 
 // The fire in a full-screen canvas, as Hearth draws it; the start screen shows the same thing small.
-export function HearthArt({ t, burn, width, height }: { t: SharedValue<number>; burn: SharedValue<number>; width: number; height: number }) {
+export function HearthArt({ t, burn, width, height, flat }: { t: SharedValue<number>; burn: SharedValue<number>; width: number; height: number; flat?: boolean }) {
   const { cx, base, size } = hearthSpot(width, height);
   const glow = useDerivedValue(() => (0.2 + 0.04 * Math.sin(t.value * 3.1) + 0.03 * Math.sin(t.value * 7.7)) * burn.value);
   return (
-    <Canvas style={{ width, height }}>
+    <Wrap flat={flat} width={width} height={height}>
       <Circle cx={cx} cy={base - size * 0.3} r={size * 0.85} color="#ff6a00" opacity={glow}>
         <BlurMask blur={size / 2.5} style="normal" />
       </Circle>
@@ -51,7 +52,7 @@ export function HearthArt({ t, burn, width, height }: { t: SharedValue<number>; 
         <BlurMask blur={9} style="normal" />
       </Oval>
       {Array.from({ length: 16 }, (_, i) => <Ember key={i} t={t} burn={burn} i={i} cx={cx} base={base} size={size} />)}
-    </Canvas>
+    </Wrap>
   );
 }
 

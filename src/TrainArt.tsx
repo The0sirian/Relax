@@ -1,4 +1,5 @@
-import { Blur, BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
+import { Wrap } from '@/Wrap';
+import { Blur, BlurMask, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { type SharedValue, makeMutable, useDerivedValue, type useSharedValue } from 'react-native-reanimated';
 
@@ -63,9 +64,9 @@ function Post({ pos, width, height }: { pos: SharedValue<number>; width: number;
 }
 
 // The night outside the train, full screen: stars, moon, three rows of trees, and lamp posts going by.
-export function TrainArt({ t, speed, pos, blur, width, height }: {
+export function TrainArt({ t, speed, pos, blur, width, height, flat }: {
   t: SharedValue<number>; speed: SharedValue<number>; pos: SharedValue<number>; blur: SharedValue<number>;
-  width: number; height: number;
+  width: number; height: number; flat?: boolean;
 }) {
   const paths = useMemo(() => LAYERS.map((l, i) => row(l, width, height, 7 + i * 13)), [width, height]);
   const sway = useDerivedValue(() => [{ translateY: (Math.sin(t.value * 4.2) * 1.2 + Math.sin(t.value * 2.7) * 0.8) * (0.2 + 0.8 * speed.value) }]);
@@ -75,7 +76,7 @@ export function TrainArt({ t, speed, pos, blur, width, height }: {
   const twinkle = [star0, star1, star2];
   const drift = useDerivedValue(() => [{ translateX: -((pos.value * 0.02) % width) }]); // the stars only drift a little
   return (
-    <Canvas style={{ width, height }}>
+    <Wrap flat={flat} width={width} height={height}>
       <Rect x={0} y={0} width={width} height={height}>
         <LinearGradient start={vec(0, 0)} end={vec(0, height * 0.8)} colors={['#02040c', '#0a1430', '#1a2a55']} />
       </Rect>
@@ -94,6 +95,6 @@ export function TrainArt({ t, speed, pos, blur, width, height }: {
         {LAYERS.map((l, i) => <Row key={i} d={paths[i]} color={l.color} factor={l.speed} pos={pos} w={width} />)}
         <Post pos={pos} width={width} height={height} />
       </Group>
-    </Canvas>
+    </Wrap>
   );
 }

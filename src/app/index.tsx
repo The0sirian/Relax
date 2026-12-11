@@ -1,3 +1,4 @@
+import { Canvas, Group } from '@shopify/react-native-skia';
 import { router, useFocusEffect } from 'expo-router';
 import { type ComponentRef, Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -59,6 +60,9 @@ export default function Home() {
   // the scenes of Hearth (embers) and Night Train (standing still), the same ones the sub-apps draw
   const clock = useClock();
   const embers = useSharedValue(EMBERS);
+  // Nothing on the tiles is drawn while a sub-app is open above the start screen.
+  const [shown, setShown] = useState(true);
+  useFocusEffect(useCallback(() => { setShown(true); return () => setShown(false); }, []));
   const still = useSharedValue(0);
   const swell = useSharedValue(0.3);
   const faraway = useSharedValue(-400);
@@ -170,26 +174,29 @@ export default function Home() {
   const rest = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
   const veiled = useAnimatedStyle(() => ({ opacity: veil.value }));
 
-  const art = (app: Scene) => {
+  // `flat`: only the content, to draw inside a canvas of the tile's size, which is much cheaper than a full-screen canvas per tile
+  const art = (app: Scene, flat = false) => {
     switch (app) {
-      case 'hearth': return <HearthArt t={clock} burn={embers} width={width} height={height} />;
-      case 'train': return <TrainArt t={clock} speed={trainSpeed} pos={trainPos} blur={trainBlur} width={width} height={height} />;
-      case 'scan': return <BodyArt width={width} height={height} />;
-      case 'tides': return <TidesArt t={clock} swell={swell} width={width} height={height} />;
-      case 'aurora': return <AuroraArt t={clock} fx={middle} fy={faraway} width={width} height={height} />;
-      case 'unload': return <UnloadArt t={clock} width={width} height={height} />;
-      case 'focus': return <FocusArt fill={still} color={MINT} width={width} height={height} />;
-      case 'ripples': return <RipplesArt width={width} height={height} />;
+      case 'hearth': return <HearthArt flat={flat} t={clock} burn={embers} width={width} height={height} />;
+      case 'train': return <TrainArt flat={flat} t={clock} speed={trainSpeed} pos={trainPos} blur={trainBlur} width={width} height={height} />;
+      case 'scan': return <BodyArt flat={flat} width={width} height={height} />;
+      case 'tides': return <TidesArt flat={flat} t={clock} swell={swell} width={width} height={height} />;
+      case 'aurora': return <AuroraArt flat={flat} t={clock} fx={middle} fy={faraway} width={width} height={height} />;
+      case 'unload': return <UnloadArt flat={flat} t={clock} width={width} height={height} />;
+      case 'focus': return <FocusArt flat={flat} fill={still} color={MINT} width={width} height={height} />;
+      case 'ripples': return <RipplesArt flat={flat} width={width} height={height} />;
     }
   };
-  // a small copy of the scene, moved and scaled so the interesting part fills the tile
+  // a small view of the picture, moved and scaled so the interesting part fills the tile
   const mini = (app: Scene) => {
     const { at, k0 } = SCENE[app];
+    const inner = side - 2;
     return (
-      <View pointerEvents="none" style={[s.abs, {
-        left: (side - 2 - width) / 2, top: (side - 2 - height) / 2, width, height,
-        transform: [{ translateX: -k0 * (at.x - width / 2) }, { translateY: -k0 * (at.y - height / 2) }, { scale: k0 }],
-      }]}>{art(app)}</View>
+      <Canvas pointerEvents="none" style={[s.abs, { left: 0, top: 0, width: inner, height: inner }]}>
+        <Group transform={[{ translateX: inner / 2 - k0 * at.x }, { translateY: inner / 2 - k0 * at.y }, { scale: k0 }]}>
+          {art(app, true)}
+        </Group>
+      </Canvas>
     );
   };
   const tile = (app: App, name: string, icon: React.ReactNode) => (
@@ -205,7 +212,7 @@ export default function Home() {
 
   return (
     <View style={s.screen}>
-      <View style={StyleSheet.absoluteFill} pointerEvents="none"><TileGlow size={{ w: width, h: height }} /></View>
+      {shown && <View style={StyleSheet.absoluteFill} pointerEvents="none"><TileGlow size={{ w: width, h: height }} /></View>}
       <Animated.View style={[s.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }, rest]}>
         <View style={s.barSpace} />
         <ScrollView contentContainerStyle={s.grid} showsVerticalScrollIndicator={false}>
@@ -213,7 +220,7 @@ export default function Home() {
             <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>)}
           {tile('thunderspace', 'Thunderspace',
             <View style={{ width: bolt, height: size, justifyContent: 'center' }}><Bolt size={bolt} /></View>)}
-          {SCENES.map((app) => <Fragment key={app}>{tile(app, NAMES[app], mini(app))}</Fragment>)}
+          {SCENES.map((app) => <Fragment key={app}>{tile(app, NAMES[app], shown ? mini(app) : null)}</Fragment>)}
         </ScrollView>
       </Animated.View>
       {/* The sub-app's own texts lie exactly over the ones in here. */}

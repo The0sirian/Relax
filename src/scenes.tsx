@@ -1,4 +1,5 @@
-import { BlurMask, Canvas, Circle, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia';
+import { Wrap } from '@/Wrap';
+import { BlurMask, Circle, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 // The pictures of the sub-apps when nothing has started. Each sub-app draws its own with these, and the start
@@ -22,14 +23,14 @@ export const BODY: Record<string, number[][]> = {
 };
 export const bodyScale = (width: number, height: number) => Math.min(width / 130, (height * 0.46) / 222);
 
-export function BodyArt({ width, height, lit }: { width: number; height: number; lit?: string }) {
+export function BodyArt({ width, height, lit, flat }: { width: number; height: number; lit?: string; flat?: boolean }) {
   const k = bodyScale(width, height);
   const ox = width / 2 - 50 * k, oy = height * 0.13;
   const shape = (p: number[], key: string, color: string) => p.length === 3
     ? <Circle key={key} cx={ox + p[0] * k} cy={oy + p[1] * k} r={p[2] * k} color={color} />
     : <RoundedRect key={key} x={ox + p[0] * k} y={oy + p[1] * k} width={p[2] * k} height={p[3] * k} r={5 * k} color={color} />;
   return (
-    <Canvas style={{ width, height }}>
+    <Wrap flat={flat} width={width} height={height}>
       {Object.entries(BODY).flatMap(([name, shapes]) => shapes.map((p, i) => shape(p, name + i, '#1a2f29')))}
       {lit && (
         <>
@@ -40,7 +41,7 @@ export function BodyArt({ width, height, lit }: { width: number; height: number;
           {BODY[lit].map((p, i) => shape(p, `lit${i}`, '#9ff2da'))}
         </>
       )}
-    </Canvas>
+    </Wrap>
   );
 }
 
@@ -60,17 +61,17 @@ function Water({ t, swell, width, height, level, color, pace, size }: {
   return <Path path={path} color={color} />;
 }
 
-export function TidesArt({ t, swell, width, height }: { t: SharedValue<number>; swell: SharedValue<number>; width: number; height: number }) {
+export function TidesArt({ t, swell, width, height, flat }: { t: SharedValue<number>; swell: SharedValue<number>; width: number; height: number; flat?: boolean }) {
   const sea = { t, swell, width, height };
   return (
-    <Canvas style={{ width, height }}>
+    <Wrap flat={flat} width={width} height={height}>
       <Circle cx={width * 0.72} cy={height * 0.2} r={26} color="#cfe8ff" opacity={0.8}>
         <BlurMask blur={10} style="solid" />
       </Circle>
       <Water {...sea} level={0.46} color="#06243a" pace={0.5} size={9} />
       <Water {...sea} level={0.52} color="#073250" pace={-0.7} size={12} />
       <Water {...sea} level={0.59} color="#041a2c" pace={0.9} size={10} />
-    </Canvas>
+    </Wrap>
   );
 }
 
@@ -105,16 +106,16 @@ function Ribbon({ t, fx, fy, i, width, height }: {
   );
 }
 
-export function AuroraArt({ t, fx, fy, width, height }: {
-  t: SharedValue<number>; fx: SharedValue<number>; fy: SharedValue<number>; width: number; height: number;
+export function AuroraArt({ t, fx, fy, width, height, flat }: {
+  t: SharedValue<number>; fx: SharedValue<number>; fy: SharedValue<number>; width: number; height: number; flat?: boolean;
 }) {
   return (
-    <Canvas style={{ width, height }}>
+    <Wrap flat={flat} width={width} height={height}>
       {Array.from({ length: 40 }, (_, i) => (
         <Circle key={i} cx={(i * 97.3) % width} cy={(i * 53.9) % (height * 0.55)} r={i % 3 ? 0.8 : 1.4} color="#ffffff" opacity={0.5} />
       ))}
       {RIBBONS.map((_, i) => <Ribbon key={i} t={t} fx={fx} fy={fy} i={i} width={width} height={height} />)}
-    </Canvas>
+    </Wrap>
   );
 }
 
@@ -124,15 +125,15 @@ export const focusRing = (width: number, height: number) => {
   return { cx, cy, path: Skia.PathBuilder.Make().addArc({ x: cx - r, y: cy - r, width: r * 2, height: r * 2 }, -90, 359.9).detach() };
 };
 
-export function FocusArt({ fill, color, width, height }: { fill: SharedValue<number>; color: string; width: number; height: number }) {
+export function FocusArt({ fill, color, width, height, flat }: { fill: SharedValue<number>; color: string; width: number; height: number; flat?: boolean }) {
   const { path } = focusRing(width, height);
   return (
-    <Canvas style={{ width, height }}>
+    <Wrap flat={flat} width={width} height={height}>
       <Path path={path} color="#1c1c1e" style="stroke" strokeWidth={14} />
       <Path path={path} color={color} style="stroke" strokeWidth={14} strokeCap="round" end={fill}>
         <BlurMask blur={5} style="solid" />
       </Path>
-    </Canvas>
+    </Wrap>
   );
 }
 
@@ -148,8 +149,8 @@ export function RippleRings({ width, height }: { width: number; height: number }
     </>
   );
 }
-export const RipplesArt = ({ width, height }: { width: number; height: number }) => (
-  <Canvas style={{ width, height }}><RippleRings width={width} height={height} /></Canvas>
+export const RipplesArt = ({ width, height, flat }: { width: number; height: number; flat?: boolean }) => (
+  <Wrap flat={flat} width={width} height={height}><RippleRings width={width} height={height} /></Wrap>
 );
 
 // ---- Unload: a few specks of light drifting up and away.
@@ -164,6 +165,6 @@ function Mote({ t, i, width, height }: { t: SharedValue<number>; i: number; widt
     </Circle>
   );
 }
-export function UnloadArt({ t, width, height }: { t: SharedValue<number>; width: number; height: number }) {
-  return <Canvas style={{ width, height }}>{Array.from({ length: 26 }, (_, i) => <Mote key={i} t={t} i={i} width={width} height={height} />)}</Canvas>;
+export function UnloadArt({ t, width, height, flat }: { t: SharedValue<number>; width: number; height: number; flat?: boolean }) {
+  return <Wrap flat={flat} width={width} height={height}>{Array.from({ length: 26 }, (_, i) => <Mote key={i} t={t} i={i} width={width} height={height} />)}</Wrap>;
 }
