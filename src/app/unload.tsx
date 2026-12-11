@@ -2,7 +2,7 @@ import { BlurMask, Canvas, Circle } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Keyboard, type LayoutRectangle, Pressable, StyleSheet, Text, type TextLayoutEvent, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, {
   type SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withSequence, withTiming,
 } from 'react-native-reanimated';
@@ -16,16 +16,17 @@ import { TopBar } from '@/TopBar';
 const AWAY_MS = 4000;
 const BREATHS = 3;
 
-// One speck of the worry as it drifts off.
-function Speck({ t, i, width, height }: { t: SharedValue<number>; i: number; width: number; height: number }) {
-  const x0 = width * (0.2 + 0.6 * ((i * 0.618) % 1));
-  const y0 = height * (0.24 + 0.12 * ((i * 0.381) % 1));
-  const x = useDerivedValue(() => x0 + Math.sin(i * 5.1) * 90 * t.value);
-  const y = useDerivedValue(() => y0 - (140 + (i % 7) * 45) * t.value);
-  const opacity = useDerivedValue(() => Math.min(1, t.value * 6) * (1 - t.value));
+type Star = { x: number; y: number; delay: number; rise: number; sway: number; r: number; mint: boolean };
+
+// One star, born where a letter of the text was, then drifting up and out.
+function Spark({ t, star, at }: { t: SharedValue<number>; star: Star; at: LayoutRectangle }) {
+  const p = useDerivedValue(() => Math.min(1, Math.max(0, (t.value - star.delay) / (1 - star.delay))));
+  const x = useDerivedValue(() => at.x + star.x + star.sway * Math.sin(p.value * 4));
+  const y = useDerivedValue(() => at.y + star.y - star.rise * p.value * p.value);
+  const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 12) * (1 - p.value) * (0.7 + 0.3 * Math.sin(p.value * 40 + star.x))));
   return (
-    <Circle cx={x} cy={y} r={2 + (i % 3)} color={i % 3 ? MINT : '#bfe9ff'} opacity={opacity}>
-      <BlurMask blur={3} style="solid" />
+    <Circle cx={x} cy={y} r={star.r} color={star.mint ? MINT : '#e4f6ff'} opacity={opacity}>
+      <BlurMask blur={2} style="solid" />
     </Circle>
   );
 }
@@ -39,22 +40,46 @@ export default function Unload() {
   const [breath, setBreath] = useState('');
   const clock = useClock();
   const fly = useSharedValue(0);
+  const box = useSharedValue(1); // the box behind the text fades away when it is let go
+  const [where, setWhere] = useState<LayoutRectangle | null>(null);
+  const [stars, setStars] = useState<Star[]>([]);
   const ring = useSharedValue(0.4);
 
   const release = () => {
     if (!text.trim()) return;
     Keyboard.dismiss();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-    setPhase('going');
+    setWhere(null);
+    setStars([]);
     fly.set(0);
-    fly.set(withTiming(1, { duration: AWAY_MS }));
+    box.set(withTiming(0, { duration: 700 }));
+    setPhase('going');
+  };
+
+  // the letters turn into stars along the lines of the centred text (positions relative to the text)
+  const sow = (e: TextLayoutEvent) => {
+    const lines = e.nativeEvent.lines;
+    const total = lines.reduce((sum, l) => sum + l.width, 0);
+    const wide = Math.max(1, ...lines.map((l) => l.x + l.width));
+    const n = Math.min(170, Math.max(50, Math.round(total / 5)));
+    setStars(Array.from({ length: n }, () => {
+      let pick = Math.random() * total;
+      const l = lines.find((q) => (pick -= q.width) <= 0) ?? lines[lines.length - 1];
+      const x = l.x + Math.random() * l.width;
+      return {
+        x, y: l.y + Math.random() * l.height,
+        delay: 0.5 * Math.random() * (0.4 + 0.6 * (x / wide)), // roughly left to right
+        rise: 160 + Math.random() * 300, sway: (Math.random() - 0.5) * 70, r: 1.2 + Math.random() * 2, mint: Math.random() < 0.4,
+      };
+    }));
   };
 
   useEffect(() => {
-    if (phase !== 'going') return;
-    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS);
+    if (phase !== 'going' || !where || !stars.length) return;
+    fly.set(withTiming(1, { duration: AWAY_MS }));
+    const done = setTimeout(() => { setText(''); box.set(1); setPhase('gone'); }, AWAY_MS);
     return () => clearTimeout(done);
-  }, [phase]);
+  }, [phase, where, stars.length, fly, box]);
 
   // a few slow breaths: in for 4, out for 6
   useEffect(() => {
@@ -72,10 +97,8 @@ export default function Unload() {
     return () => timers.forEach(clearTimeout);
   }, [phase, ring]);
 
-  const leaving = useAnimatedStyle(() => ({
-    opacity: 1 - Math.min(1, fly.value * 2),
-    transform: [{ translateY: -90 * fly.value }, { scale: 1 - 0.3 * fly.value }],
-  }));
+  const paper = useAnimatedStyle(() => ({ opacity: box.value }));
+  const words = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, fly.value * 2.4) }));
   const circle = useAnimatedStyle(() => ({ transform: [{ scale: ring.value }] }));
 
   return (
@@ -87,8 +110,8 @@ export default function Unload() {
           <>
             <Text style={s.title}>Unload</Text>
             <Text style={s.hint}>What is on your mind? Nothing is saved.</Text>
-            <Animated.View style={[s.paper, phase === 'going' && leaving]}>
-              <TextInput style={s.input} value={text} onChangeText={setText} multiline editable={phase === 'write'}
+            <Animated.View style={[s.paper, paper]}>
+              <TextInput style={[s.input, phase === 'going' && { color: 'transparent' }]} value={text} onChangeText={setText} multiline editable={phase === 'write'}
                 placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
                 accessibilityLabel="Your worry" />
             </Animated.View>
@@ -118,9 +141,15 @@ export default function Unload() {
         )}
       </View>
       {phase === 'going' && (
-        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-          {Array.from({ length: 48 }, (_, i) => <Speck key={i} t={fly} i={i} width={width} height={height} />)}
-        </Canvas>
+        <>
+          <View style={s.middle} pointerEvents="none">
+            <Animated.Text style={[s.said, words]} onLayout={(e) => setWhere(e.nativeEvent.layout)}
+              onTextLayout={sow}>{text}</Animated.Text>
+          </View>
+          <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+            {where && stars.map((star, i) => <Spark key={i} t={fly} star={star} at={where} />)}
+          </Canvas>
+        </>
       )}
     </Pressable>
   );
@@ -132,6 +161,8 @@ const s = StyleSheet.create({
   body: { flex: 1, paddingHorizontal: 24, alignItems: 'center' },
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   hint: { color: '#8e8e93', fontSize: 14, marginTop: 8, textAlign: 'center' },
+  middle: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: 24 },
+  said: { color: '#f5f5f7', fontSize: 20, textAlign: 'center' },
   paper: { alignSelf: 'stretch', marginTop: 28 },
   input: { backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', borderRadius: 20, minHeight: 150, maxHeight: 220, padding: 18, color: '#f5f5f7', fontSize: 18, textAlignVertical: 'top' },
   btn: { marginTop: 22, paddingVertical: 13, paddingHorizontal: 34, borderRadius: 24, backgroundColor: '#1c1c1e' },
