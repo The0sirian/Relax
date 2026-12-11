@@ -133,9 +133,9 @@ function pines(spacing: number, phase: number, height: number, base: number) {
   return d;
 }
 const ROWS = [
-  { d: pines(4, 1, 8, 17), color: B, opacity: 0.45, speed: 1.2 },
-  { d: pines(6, 2, 11, 18), color: A, opacity: 0.55, speed: 2.6 },
-  { d: pines(8, 3, 14, 19), color: C, opacity: 0.6, speed: 4.6 },
+  { d: pines(4, 1, 8, 17), color: B, opacity: 0.3, speed: 1.2 },
+  { d: pines(6, 2, 11, 18), color: A, opacity: 0.36, speed: 2.6 },
+  { d: pines(8, 3, 14, 19), color: C, opacity: 0.4, speed: 4.6 },
 ];
 // A steam locomotive facing right. The parts that overlap are all drawn the same way round so they merge into one shape;
 // the wheels are separate, so they do not cut holes into it.
