@@ -6,7 +6,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,8 +15,8 @@ import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
 import { FADE, OFTEN, burst, crossfade, dueClaps, isShake, lightLag, loudness, timing } from '@/storm';
+import { STORMS } from '@/storms';
 import { TopBar } from '@/TopBar';
-import recording from '../../assets/sounds/storm.claps.json';
 
 const MINT = '#24dfb2';
 // How far into each recording the clap actually hits (measured).
@@ -30,10 +30,15 @@ const loadPlayers = () => ({
   clap1: createAudioPlayer(require('../../assets/sounds/thunder1.mp3')),
   clap2: createAudioPlayer(require('../../assets/sounds/thunder2.mp3')),
   clap3: createAudioPlayer(require('../../assets/sounds/thunder3.mp3')),
-  stormA: createAudioPlayer(require('../../assets/sounds/storm.m4a')),
-  stormB: createAudioPlayer(require('../../assets/sounds/storm.m4a')),
 });
 let loaded: ReturnType<typeof loadPlayers> | undefined;
+// Two players per recording, so one can take over from the other. Made when first chosen.
+const pairs = new Map<string, [AudioPlayer, AudioPlayer]>();
+function pairOf(id: string, sound: number) {
+  let pair = pairs.get(id);
+  if (!pair) pairs.set(id, (pair = [createAudioPlayer(sound), createAudioPlayer(sound)]));
+  return pair;
+}
 
 const FADE_IN_MS = 3000;
 const FADE_OUT_MS = 2000;
@@ -65,7 +70,13 @@ export default function Thunderspace() {
   const white = useSharedValue(0); // the phone screen's own lightning
   const whiteStyle = useAnimatedStyle(() => ({ opacity: white.value }));
 
-  const [{ rain, clap1, clap2, clap3, stormA, stormB }] = useState(() => (loaded ??= loadPlayers()));
+  const [{ rain, clap1, clap2, clap3 }] = useState(() => (loaded ??= loadPlayers()));
+
+  // load the chosen recording before it is asked to play
+  useEffect(() => {
+    const chosen = STORMS.find((t) => t.id === set.storm);
+    if (chosen) pairOf(chosen.id, chosen.sound);
+  }, [set.storm]);
 
   const nearEnd = useRef(false); // testing: start the storm just before it loops
 
@@ -74,7 +85,9 @@ export default function Thunderspace() {
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
     live.set(withTiming(1, { duration: 600 }));
     const claps = [clap1, clap2, clap3];
-    const all = [rain, stormA, stormB, ...claps];
+    const chosen = STORMS.find((t) => t.id === setRef.current.storm);
+    const [stormA, stormB] = chosen ? pairOf(chosen.id, chosen.sound) : [];
+    const all = [rain, ...claps, ...[...pairs.values()].flat()];
     clearInterval(fadingOut); // started again while the last session was still fading
     all.forEach((p) => p.pause());
     let master = 0; // the fade in; every volume is multiplied by it
@@ -121,7 +134,7 @@ export default function Thunderspace() {
     };
     // The recording has its own thunder: follow its position, flash at the marked claps,
     // and let the second player take over just before the end.
-    let current = stormA, next = stormB;
+    let current = stormA!, next = stormB!; // only used when a recording is chosen
     let round = 0, seen = 0, fading = false;
     const follow = () => {
       const length = current.duration;
@@ -151,24 +164,25 @@ export default function Thunderspace() {
       const now = round * period + at;
       if (now <= seen) return;
       const lag = speakerLag() / 1000;
-      for (const c of dueClaps(recording.claps, seen, now, period, lag)) lightUp(loudness(c.strength), 300);
+      for (const c of dueClaps(chosen!.claps, seen, now, period, lag)) lightUp(loudness(c.strength), 300);
       seen = now;
     };
 
     let ticker: ReturnType<typeof setInterval> | undefined;
     let fadingIn: ReturnType<typeof setInterval> | undefined;
-    if (setRef.current.storm) {
+    if (stormA) {
       setVolume(stormA, 0);
       // follow only once it has rewound: the old position would fire every clap before it at once
       const from = nearEnd.current ? Math.max(0, stormA.duration - FADE - 15) || 0 : 0;
       nearEnd.current = false;
       seen = from;
-      stormA.seekTo(from).then(() => {
+      const start = () => {
         if (stopped) return;
         stormA.play();
         fadingIn = ramp(FADE_IN_MS, (x) => { master = x; if (!fading) setVolume(current, x); });
         ticker = setInterval(follow, 100);
-      }, () => {});
+      };
+      stormA.seekTo(from).then(start, start); // play even if a player that is still loading refuses to seek
     } else {
       Object.assign(rain, { loop: true, volume: 0 });
       rain.play();
@@ -190,7 +204,7 @@ export default function Thunderspace() {
       fadingOut = ramp(FADE_OUT_MS, (x) => all.forEach((p, i) => setVolume(p, from[i] * (1 - x))),
         () => all.forEach((p) => p.pause()));
     };
-  }, [playing, set.storm, rain, stormA, stormB, clap1, clap2, clap3, white]);
+  }, [playing, set.storm, rain, clap1, clap2, clap3, white]);
 
   // While it plays, the controls fade to almost nothing. A real shake brings them back for a while.
   const dim = useSharedValue(1);
@@ -247,14 +261,14 @@ export default function Thunderspace() {
         style={{ position: 'absolute', top: height * 0.395 - bolt / 2, left: (width - bolt) / 2, width: bolt, height: bolt }}
         accessibilityLabel={playing ? 'Stop rain and thunder' : 'Start rain and thunder'} />
       <Animated.View style={[s.panel, { bottom: insets.bottom + 20 }, dimStyle]}>
-        <View style={s.pills}>
-          {[false, true].map((storm) => (
-            <Pressable key={String(storm)} onPress={() => change({ storm })} style={[s.pill, set.storm === storm && s.roundOn]}
-              accessibilityRole="button" accessibilityState={{ selected: set.storm === storm }}>
-              <Text style={[s.value, set.storm === storm && { color: '#000' }]}>{storm ? 'My storm' : 'Random'}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.pills} contentContainerStyle={s.pillRow}>
+          {[{ id: '', name: 'Random' }, ...STORMS].map(({ id, name }) => (
+            <Pressable key={id} onPress={() => change({ storm: id })} style={[s.pill, set.storm === id && s.roundOn]}
+              accessibilityRole="button" accessibilityState={{ selected: set.storm === id }}>
+              <Text style={[s.value, set.storm === id && { color: '#000' }]}>{name}</Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
         {!set.storm && (
           <>
             <Text style={s.value}>Thunder: {OFTEN[set.often].name}</Text>
@@ -273,7 +287,7 @@ export default function Thunderspace() {
           </>
         )}
         {/* only while developing, never in a real build */}
-        {__DEV__ && set.storm && !playing && (
+        {__DEV__ && !!set.storm && !playing && (
           <Pressable onPress={() => { nearEnd.current = true; setWoke(0); setPlaying(true); }} hitSlop={10} accessibilityRole="button">
             <Text style={[s.value, { color: MINT }]}>Test: start 15 s before the loop</Text>
           </Pressable>
@@ -301,7 +315,8 @@ const s = StyleSheet.create({
   panel: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
   value: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
   slider: { width: '100%', height: 32, marginTop: 6 },
-  pills: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  pills: { flexGrow: 0, alignSelf: 'stretch', marginBottom: 16 },
+  pillRow: { flexGrow: 1, justifyContent: 'center', gap: 8 },
   pill: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 18, backgroundColor: '#1c1c1e' },
   buttons: { flexDirection: 'row', gap: 20, marginTop: 18 },
   round: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
