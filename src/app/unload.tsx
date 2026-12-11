@@ -123,11 +123,13 @@ export default function Unload() {
         <>
           {/* gone as soon as the text is let go: nothing invisible is left to select */}
           {phase === 'write' && <View style={s.middle} pointerEvents="box-none">
-            {/* the return key lets it go; the input itself is see-through, only its caret shows */}
-            <TextInput style={[s.said, { color: 'transparent' }]} value={text} onChangeText={setText}
-              multiline submitBehavior="submit" returnKeyType="done" onSubmitEditing={release} caretHidden selectionColor="transparent"
-              placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark" accessibilityLabel="Your worry" />
+            {/* the return key lets it go; the input itself is invisible, so no caret or selection shows */}
+            <TextInput style={[s.said, { opacity: 0 }]} value={text} onChangeText={setText}
+              multiline submitBehavior="submit" returnKeyType="done" onSubmitEditing={release} keyboardAppearance="dark" accessibilityLabel="Your worry" />
           </View>}
+          {phase === 'write' && !text && (
+            <View style={s.middle} pointerEvents="none"><Text style={[s.said, { color: '#55555a' }]}>Write it here</Text></View>
+          )}
           {/* invisible: it only tells where the lines of the centred text are */}
           <View style={s.middle} pointerEvents="none">
             <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={measure}>{text}</Text>
