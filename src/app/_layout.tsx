@@ -11,6 +11,8 @@ export default function RootLayout() {
         {/* The start screen animates into and out of these itself, and stays visible behind them. */}
         <Stack.Screen name="breathe" options={seeThrough} />
         <Stack.Screen name="thunderspace" options={seeThrough} />
+        <Stack.Screen name="hearth" options={seeThrough} />
+        <Stack.Screen name="train" options={seeThrough} />
       </Stack>
     </>
   );

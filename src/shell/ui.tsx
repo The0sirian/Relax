@@ -52,7 +52,7 @@ export function Screen({ title, hint, art, running, onToggle, lamps, controls, b
   lamps?: ReturnType<typeof useLamps>; controls?: ReactNode; buttons?: ReactNode; fades?: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { style } = useFade(fades && running);
+  const { style, wake, isAwake } = useFade(fades && running);
   useEffect(() => {
     if (!running) return;
     activateKeepAwakeAsync(title);
@@ -61,7 +61,7 @@ export function Screen({ title, hint, art, running, onToggle, lamps, controls, b
   return (
     <View style={s.screen}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">{art}</View>
-      <Pressable style={s.touch} onPress={onToggle} accessibilityRole="button"
+      <Pressable style={s.touch} onPress={() => { if (fades && running && !isAwake()) wake(); else onToggle(); }} accessibilityRole="button"
         accessibilityLabel={running ? `Stop ${title}` : `Start ${title}`} />
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app={lamps?.app} title={title} /></View>
       <Animated.View style={[s.panel, { bottom: insets.bottom + 20 }, style]}>

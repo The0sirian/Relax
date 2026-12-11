@@ -22,7 +22,9 @@ export function useFade(running: boolean) {
   const dim = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ opacity: dim.value }));
   const [woke, setWoke] = useState(0); // 0 = not asked for since the start
-  const wake = useCallback(() => setWoke((n) => n + 1), []);
+  const awake = useRef(0); // until when the controls are showing
+  const wake = useCallback(() => { awake.current = Date.now() + 8000; setWoke((n) => n + 1); }, []);
+  const isAwake = useCallback(() => Date.now() < awake.current, []);
   const [was, setWas] = useState(running);
   if (was !== running) { setWas(running); setWoke(0); }
   useEffect(() => {
@@ -37,7 +39,7 @@ export function useFade(running: boolean) {
     const sensor = Accelerometer.addListener((a) => { if (isShake(a)) wake(); });
     return () => sensor.remove();
   }, [running, wake]);
-  return { style, wake };
+  return { style, wake, isAwake };
 }
 
 // The room lamps picked for Home Assistant. While running they follow `set`, and they are put back after.

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bolt } from '@/Bolt';
 import { EMBERS, HearthArt } from '@/HearthArt';
 import { useClock } from '@/shell/hooks';
-import { TrainArt, trainPos } from '@/TrainArt';
+import { TRAIN_SOFT, TrainArt, trainPos } from '@/TrainArt';
 import { FLOWER } from '@/flower/styles';
 import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
@@ -98,7 +98,7 @@ export default function Home() {
     progress.set(withTiming(0.7, { duration: OPEN_MS, easing: EASE })); // where Breathe starts
     m.set(withTiming(1, { duration: OPEN_MS, easing: EASE }));
     trainSpeed.set(withTiming(0, { duration: OPEN_MS, easing: Easing.out(Easing.quad) }));
-    trainBlur.set(withTiming(0, { duration: OPEN_MS }));
+    trainBlur.set(withTiming(TRAIN_SOFT, { duration: OPEN_MS }));
     setTimeout(() => router.push(`/${app}`), OPEN_MS);
   };
 
