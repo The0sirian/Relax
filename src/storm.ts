@@ -18,6 +18,9 @@ export function timing(volume: number, hit: number): { flash: number; sound: num
   return { flash, sound: flash + delay - hit };
 }
 
+// How long to hold the light back for a speaker that plays late. 	rim is the user's correction in seconds.
+export const lightLag = (speakerMs: number, trim: number) => Math.max(0, speakerMs + Math.round(trim * 1000));
+
 // One to three quick flickers. Never more than three in a second, which keeps clear of seizure limits.
 export function burst(volume: number, random: () => number = Math.random): Pulse[] {
   const count = 1 + Math.round(random() * (volume > 0.75 ? 2 : 1));

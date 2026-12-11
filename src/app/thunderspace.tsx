@@ -9,10 +9,11 @@ import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-na
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AirPlayButton, speakerDelayMs } from '@/airplay';
 import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
-import { OFTEN, burst, timing } from '@/storm';
+import { OFTEN, burst, lightLag, timing } from '@/storm';
 import { TopBar } from '@/TopBar';
 
 const MINT = '#24dfb2';
@@ -59,17 +60,19 @@ export default function Thunderspace() {
       const volume = between(0.5, 1); // near and far
       const when = timing(volume, HITS_MS[n]);
       const pulses = burst(volume);
+      // an AirPlay speaker plays late, so everything that lights up waits for it
+      const lag = lightLag(speakerDelayMs(), setRef.current.trim);
       later(when.sound, () => {
         Object.assign(claps[n], { volume: 0.4 + 0.6 * volume }); // far ones must still be heard over the rain
         // A finished clip sits at its end: play only once it has rewound, or nothing is heard.
         claps[n].seekTo(0).then(() => { if (!stopped) claps[n].play(); }, () => {});
       });
-      later(when.flash - 300, () => {
+      later(when.flash - 300 + lag, () => {
         const now = setRef.current;
         // a light that cannot be reached must not disturb the rain
         if (now.flashes && now.url && now.token) flash(now, pickLights(now.lights, volume), fetch, pulses).catch(() => {});
       });
-      later(when.flash, () => {
+      later(when.flash + lag, () => {
         const steps = (peak: number) => pulses.flatMap((p) => [
           withTiming(peak, { duration: 40 }),
           withTiming(0, { duration: p.on + p.off - 40 }),
@@ -138,11 +141,24 @@ export default function Thunderspace() {
         <Slider style={s.slider} minimumValue={0} maximumValue={OFTEN.length - 1} step={1} value={set.often}
           minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
           onValueChange={(often) => { if (often !== set.often) { Haptics.selectionAsync(); change({ often }); } }} />
+        {AirPlayButton && (
+          <>
+            <Text style={[s.value, { marginTop: 10 }]}>Light delay: auto {set.trim < 0 ? '' : '+'}{set.trim.toFixed(1)} s</Text>
+            <Slider style={s.slider} minimumValue={-2} maximumValue={3} step={0.1} value={set.trim}
+              minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
+              onSlidingComplete={(v) => change({ trim: Math.round(v * 10) / 10 })} />
+          </>
+        )}
         <View style={s.buttons}>
           {/* not set up yet: the bolt opens the setup, otherwise it switches the lights on and off */}
           {round(lightsOn, lightsOn ? 'bolt.fill' : 'bolt.slash', 'Flash the room lights',
             () => (linked ? change({ flashes: !set.flashes }) : router.push('/lights')))}
           {round(set.screen, 'iphone', 'Flash the phone screen', () => change({ screen: !set.screen }))}
+          {AirPlayButton && (
+            <View style={s.round} accessibilityLabel="Choose speakers">
+              <AirPlayButton style={{ width: 40, height: 40 }} />
+            </View>
+          )}
         </View>
       </View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.white, whiteStyle]} />
