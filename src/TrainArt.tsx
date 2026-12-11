@@ -44,9 +44,9 @@ const STARS = Array.from({ length: 110 }, (_, i) => {
   return { x: a - Math.floor(a), y: b - Math.floor(b), r: 0.6 + ((i * 7) % 5) * 0.3, g: i % 3 };
 });
 
-// One lamp post passes every 5 s, a little faster than the nearest trees (320 px/s at full speed): a post every 1.1 * 320 * 5 px.
+// One lamp post passes every 20 s, a little faster than the nearest trees (320 px/s at full speed): a post every 1.1 * 320 * 20 px.
 export const POST_FACTOR = 1.1;
-export const POST_GAP = 1.1 * 320 * 5;
+export const POST_GAP = 1.1 * 320 * 20;
 export const TRAIN_SOFT = 2.5; // how soft the scene is when it is not a tile
 
 function Post({ pos, width, height }: { pos: SharedValue<number>; width: number; height: number }) {

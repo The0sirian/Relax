@@ -17,7 +17,7 @@ const SOUNDS = {
 export type Kind = keyof typeof SOUNDS;
 
 const NIGHT: Look = { bright: 1, rgb: [30, 40, 90], fade: 2 }; // the lamps are dark until a lamp post goes by
-const PASS: Look = { bright: 50, rgb: [255, 190, 110], fade: 0.3 };
+const PASS: Look = { bright: 50, rgb: [255, 190, 110], fade: 0.8 };
 
 export default function NightTrain() {
   const { width, height } = useWindowDimensions();
@@ -54,13 +54,14 @@ export default function NightTrain() {
     speed.set(withTiming(1, { duration: 4000 }));
     later(1500, () => set(NIGHT));
 
-    const middle = width / 2 + 40; // where a post is when it is in the middle of the screen
+    // where a post is when it is in the middle of the screen, minus what it travels in the 0.6 s the lamps need to answer
+    const middle = width / 2 + 40 - POST_FACTOR * 320 * 0.6;
     let was = (pos.get() * POST_FACTOR) % POST_GAP;
     const watch = setInterval(() => {
       const now = (pos.get() * POST_FACTOR) % POST_GAP;
       if (rooms.length && was < middle && now >= middle) {
         // the light comes from the right: the last lamp in the list (the rightmost) lights first
-        [...rooms].reverse().forEach((id, i) => later(i * 450, () => { set(PASS, [id]); later(1000, () => set(NIGHT, [id])); }));
+        [...rooms].reverse().forEach((id, i) => later(i * 700, () => { set(PASS, [id]); later(2600, () => set(NIGHT, [id])); }));
       }
       was = now;
     }, 80);
