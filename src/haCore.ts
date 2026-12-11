@@ -1,3 +1,5 @@
+import type { Pulse } from './storm.ts';
+
 // Pure Home Assistant calls: no app imports, so they can be tested with a fake fetch.
 export type Ha = { url: string; token: string };
 export type Light = { id: string; name: string; room: string };
@@ -60,16 +62,22 @@ export async function getLights(ha: Ha, send: Send = fetch): Promise<Light[]> {
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 let busy = false;
 
-// Remember how the lights are, flash them white once, then put them back.
+// Remember how the lights are, flicker them white, then put them back.
 // If they cannot be remembered, nothing is flashed, so no light is ever left white.
-export async function flash(ha: Ha, ids: string[], send: Send = fetch, holdMs = 250): Promise<void> {
+export async function flash(ha: Ha, ids: string[], send: Send = fetch, pulses: Pulse[] = [{ on: 200, off: 0 }]): Promise<void> {
   if (busy || !ids.length) return; // a second snapshot mid-flash would remember "white"
   busy = true;
   try {
     await call(ha, 'services/scene/create', { scene_id: SCENE, snapshot_entities: ids }, send);
     try {
-      await call(ha, 'services/light/turn_on', { entity_id: ids, brightness_pct: 100, rgb_color: [255, 255, 255], transition: 0 }, send);
-      await wait(holdMs);
+      const set = (body: object) => call(ha, 'services/light/turn_on', { entity_id: ids, transition: 0, ...body }, send);
+      for (const [i, p] of pulses.entries()) {
+        await set({ brightness_pct: 100, rgb_color: [255, 255, 255] });
+        await wait(p.on);
+        if (i === pulses.length - 1) break;
+        await set({ brightness_pct: 5 });
+        await wait(p.off);
+      }
     } finally {
       await call(ha, 'services/scene/turn_on', { entity_id: `scene.${SCENE}`, transition: 0 }, send);
     }

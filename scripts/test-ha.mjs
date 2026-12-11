@@ -33,16 +33,20 @@ assert.deepEqual(await getLights(ha, fake([])), [
 // no rights for templates: still all lights
 assert.equal((await getLights(ha, fake([], 'template'))).length, 2);
 let log = [];
-await flash(ha, ['light.a'], fake(log), 0);
+await flash(ha, ['light.a'], fake(log), [{ on: 0, off: 0 }]);
 assert.deepEqual(log, ['services/scene/create', 'services/light/turn_on', 'services/scene/turn_on']);
 
 // no snapshot, no flash
 log = [];
-await assert.rejects(flash(ha, ['light.a'], fake(log, 'scene/create'), 0));
+await assert.rejects(flash(ha, ['light.a'], fake(log, 'scene/create')));
 assert.deepEqual(log, ['services/scene/create']);
 
 // lights are put back even when the flash itself fails
 log = [];
-await assert.rejects(flash(ha, ['light.a'], fake(log, 'light/turn_on'), 0));
+await assert.rejects(flash(ha, ['light.a'], fake(log, 'light/turn_on')));
+assert.equal(log.at(-1), 'services/scene/turn_on');
+log = [];
+await flash(ha, ['light.a'], fake(log), [{ on: 0, off: 0 }, { on: 0, off: 0 }]);
+assert.equal(log.filter((p) => p === 'services/light/turn_on').length, 3); // on, dim, on
 assert.equal(log.at(-1), 'services/scene/turn_on');
 console.log('ha ok');

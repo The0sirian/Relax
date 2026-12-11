@@ -1,5 +1,7 @@
 import { BlurMask, Canvas, Circle, Group, Path, vec } from '@shopify/react-native-skia';
 import { useEffect } from 'react';
+
+import { live, strike } from './art';
 import {
   useDerivedValue, useSharedValue, withDelay, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
@@ -33,9 +35,11 @@ export function Bolt({ size }: { size: number }) {
   const pad = size * 0.8;
   const path = `M ${POINTS.map(([x, y]) => `${pad + (x * size) / 24} ${pad + (y * size) / 24}`).join(' L ')} Z`;
   const centre = vec(pad + size / 2, pad + size / 2);
-  const glow = useDerivedValue(() => 0.3 + 0.7 * flash.value);
-  const grow = useDerivedValue(() => [{ scale: 1 + 0.2 * flash.value }]);
-  const shine = useDerivedValue(() => 0.65 * flash.value);
+  // Resting, it flickers by itself; while a storm plays it only answers the real lightning.
+  const bright = useDerivedValue(() => Math.max(flash.value * (1 - live.value), strike.value));
+  const glow = useDerivedValue(() => 0.3 + 0.7 * bright.value);
+  const grow = useDerivedValue(() => [{ scale: 1 + 0.2 * bright.value }]);
+  const shine = useDerivedValue(() => 0.65 * bright.value);
   return (
     <Canvas style={{ width: size + 2 * pad, height: size + 2 * pad, margin: -pad }} pointerEvents="none">
       <Group transform={grow} origin={centre}>

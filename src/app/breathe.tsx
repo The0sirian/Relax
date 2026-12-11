@@ -18,7 +18,7 @@ import { IMPACT } from '@/impact';
 import { cached, loadSettings, saveSettings } from '@/settings';
 import { progress, twist as run } from '@/art';
 import { TopBar } from '@/TopBar';
-import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings, flowerName } from '@/settingsCore';
+import { BPM_MAX, BPM_MIN, DEFAULTS, MINUTES, type Settings } from '@/settingsCore';
 
 const MINT = '#24dfb2';
 const KEEP = 'breathe';
@@ -168,9 +168,6 @@ export default function Home() {
       <Pressable disabled={running} onPress={begin} accessibilityRole="button" accessibilityLabel="Start breathing"
         style={{ position: 'absolute', top: flowerTop, left: (width - size) / 2, width: size, height: size }} />
 
-      <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, idleStyle]}>
-        <Text style={s.hint}>Touch {flowerName(st.flower)} to start</Text>
-      </Animated.View>
       <Animated.View pointerEvents="none" style={[s.center, { top: textTop }, sessionStyle]}>
         <Text style={s.label}>{label || ' '}</Text>
         <Text style={s.left}>{left || ' '}</Text>
@@ -216,7 +213,6 @@ export default function Home() {
 const s = StyleSheet.create({
   screen: { flex: 1 },
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  hint: { color: '#8e8e93', fontSize: 14 },
   label: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   left: { color: '#8e8e93', fontSize: 15, marginTop: 4, fontVariant: ['tabular-nums'] },
   panel: { position: 'absolute' },

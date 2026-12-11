@@ -6,8 +6,8 @@ import type { Ha } from './haCore';
 const KEY = 'ha';
 const TOKEN = 'haToken';
 
-export type HaSettings = Ha & { lights: string[]; flashes: boolean };
-export const NO_HA: HaSettings = { url: '', token: '', lights: [], flashes: true };
+export type HaSettings = Ha & { lights: string[]; flashes: boolean; screen: boolean; often: number };
+export const NO_HA: HaSettings = { url: '', token: '', lights: [], flashes: true, screen: false, often: 2 };
 
 // The token goes in the iPhone's keychain, everything else with the other settings.
 export async function loadHa(): Promise<HaSettings> {
@@ -17,6 +17,8 @@ export async function loadHa(): Promise<HaSettings> {
       url: typeof raw.url === 'string' ? raw.url : '',
       lights: Array.isArray(raw.lights) ? raw.lights.filter((l: unknown) => typeof l === 'string') : [],
       flashes: raw.flashes !== false,
+      screen: raw.screen === true,
+      often: [0, 1, 2, 3, 4].includes(raw.often) ? raw.often : NO_HA.often,
       token: (await SecureStore.getItemAsync(TOKEN)) ?? '',
     };
   } catch {

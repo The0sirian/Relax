@@ -1,15 +1,22 @@
+import Slider from '@react-native-community/slider';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights } from '@/haCore';
+import { OFTEN, burst, timing } from '@/storm';
 import { TopBar } from '@/TopBar';
 
-// How far into each recording the clap actually hits (measured), so the lights flash with the sound.
+const MINT = '#24dfb2';
+// How far into each recording the clap actually hits (measured).
 const HITS_MS = [800, 1350, 1200];
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
@@ -17,85 +24,124 @@ const between = (a: number, b: number) => a + Math.random() * (b - a);
 export default function Thunderspace() {
   const { width, height } = useWindowDimensions();
   // Same place and size as on the start screen, which draws the bolt.
-  const flowerSize = Math.min(width * 0.92, height * 0.44);
-  const bolt = flowerSize * 0.7;
+  const bolt = Math.min(width * 0.92, height * 0.44) * 0.7;
   const insets = useSafeAreaInsets();
   const [playing, setPlaying] = useState(false);
+  const [set, setSet] = useState<HaSettings>(NO_HA);
+  const setRef = useRef(set); // read at strike time, so changing a setting does not restart the rain
+  useEffect(() => { setRef.current = set; }, [set]);
+  useFocusEffect(useCallback(() => { loadHa().then(setSet); }, []));
+  const white = useSharedValue(0); // the phone screen's own lightning
+  const whiteStyle = useAnimatedStyle(() => ({ opacity: white.value }));
+
   // shortcut: the recording is not made as a loop, crossfade two players if the seam is audible
   const rain = useAudioPlayer(require('../../assets/sounds/rain.mp3'));
   const clap1 = useAudioPlayer(require('../../assets/sounds/thunder1.mp3'));
   const clap2 = useAudioPlayer(require('../../assets/sounds/thunder2.mp3'));
   const clap3 = useAudioPlayer(require('../../assets/sounds/thunder3.mp3'));
 
-  const [ha, setHa] = useState<HaSettings>(NO_HA);
-  const haRef = useRef(ha); // read at strike time, so toggling lights does not restart the rain
-  useEffect(() => { haRef.current = ha; }, [ha]);
-  useFocusEffect(useCallback(() => { loadHa().then(setHa); }, []));
-  const linked = !!(ha.url && ha.token && ha.lights.length);
-
-  // Not set up yet: the button opens the setup. Otherwise it switches the flashing on and off.
-  const toggleFlashes = () => {
-    if (!linked) return router.push('/lights');
-    const next = { ...ha, flashes: !ha.flashes };
-    setHa(next);
-    saveHa(next);
-  };
-
   useEffect(() => {
     if (!playing) return;
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
     Object.assign(rain, { loop: true });
     rain.play();
+    live.set(withTiming(1, { duration: 600 }));
     const claps = [clap1, clap2, clap3];
-    let timer: ReturnType<typeof setTimeout>;
-    let light: ReturnType<typeof setTimeout>;
-    const strike = () => {
-      const n = Math.floor(Math.random() * claps.length);
-      const clap = claps[n];
-      const volume = between(0.5, 1); // near and far
-      Object.assign(clap, { volume });
-      clap.seekTo(0);
-      clap.play();
-      light = setTimeout(() => {
-        const now = haRef.current;
-        // a light that cannot be reached must not disturb the rain
-        if (now.flashes && now.url && now.token) flash(now, pickLights(now.lights, volume)).catch(() => {});
-      }, HITS_MS[n]);
-      timer = setTimeout(strike, between(10000, 35000));
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    const later = (ms: number, fn: () => void) => {
+      const t = setTimeout(() => { timers.delete(t); fn(); }, ms);
+      timers.add(t);
     };
-    timer = setTimeout(strike, between(3000, 8000));
+
+    const thunder = () => {
+      const n = Math.floor(Math.random() * claps.length);
+      const volume = between(0.5, 1); // near and far
+      const when = timing(volume, HITS_MS[n]);
+      const pulses = burst(volume);
+      later(when.sound, () => {
+        Object.assign(claps[n], { volume });
+        claps[n].seekTo(0);
+        claps[n].play();
+      });
+      later(when.flash - 300, () => {
+        const now = setRef.current;
+        // a light that cannot be reached must not disturb the rain
+        if (now.flashes && now.url && now.token) flash(now, pickLights(now.lights, volume), fetch, pulses).catch(() => {});
+      });
+      later(when.flash, () => {
+        const steps = (peak: number) => pulses.flatMap((p) => [
+          withTiming(peak, { duration: 40 }),
+          withTiming(0, { duration: p.on + p.off - 40 }),
+        ]);
+        strike.set(withSequence(...steps(0.4 + 0.6 * volume)));
+        if (setRef.current.screen) white.set(withSequence(...steps(volume * 0.9)));
+      });
+      const [min, max] = OFTEN[setRef.current.often].gap;
+      later(between(min, max) * 1000, thunder);
+    };
+    later(between(2000, 5000), thunder);
+
     return () => {
-      clearTimeout(timer);
-      clearTimeout(light);
+      timers.forEach(clearTimeout);
+      live.set(withTiming(0, { duration: 600 }));
+      strike.set(0);
+      white.set(0);
       try {
         [rain, ...claps].forEach((p) => p.pause());
       } catch {
         // leaving the screen may release the players before this runs
       }
     };
-  }, [playing, rain, clap1, clap2, clap3]);
+  }, [playing, rain, clap1, clap2, clap3, white]);
+
+  // The screen can only flash while it is on.
+  useEffect(() => {
+    if (!(playing && set.screen)) return;
+    activateKeepAwakeAsync('storm');
+    return () => { deactivateKeepAwake('storm'); };
+  }, [playing, set.screen]);
+
+  const change = (patch: Partial<HaSettings>) => {
+    const next = { ...set, ...patch };
+    setSet(next);
+    saveHa(next);
+  };
+
+  const linked = !!(set.url && set.token && set.lights.length);
+  const lightsOn = linked && set.flashes;
 
   const goHome = () => {
     setPlaying(false);
     router.back();
   };
 
+  const round = (on: boolean, name: 'bolt.fill' | 'bolt.slash' | 'iphone', label: string, press: () => void) => (
+    <Pressable onPress={press} style={[s.round, on && s.roundOn]} accessibilityRole="button"
+      accessibilityLabel={label} accessibilityState={{ selected: on }}>
+      <SymbolView name={name} size={24} tintColor={on ? '#000' : '#8e8e93'} />
+    </Pressable>
+  );
+
   return (
     <View style={s.screen}>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={goHome} /></View>
-      {/* the bolt itself is drawn by the start screen underneath */}
+      {/* the bolt and the line under it are drawn by the start screen underneath */}
       <Pressable onPress={() => setPlaying((p) => !p)} accessibilityRole="button"
         style={{ position: 'absolute', top: height * 0.395 - bolt / 2, left: (width - bolt) / 2, width: bolt, height: bolt }}
         accessibilityLabel={playing ? 'Stop rain and thunder' : 'Start rain and thunder'} />
-      <View pointerEvents="none" style={[s.center, { top: height * 0.395 + flowerSize / 2 + 4 }]}>
-        <Text style={s.title}>Thunderspace</Text>
-        <Text style={s.note}>Touch the bolt to {playing ? 'stop' : 'start'}</Text>
+      <View style={[s.panel, { bottom: insets.bottom + 20 }]}>
+        <Text style={s.value}>Thunder: {OFTEN[set.often].name}</Text>
+        <Slider style={s.slider} minimumValue={0} maximumValue={OFTEN.length - 1} step={1} value={set.often}
+          minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
+          onValueChange={(often) => { if (often !== set.often) { Haptics.selectionAsync(); change({ often }); } }} />
+        <View style={s.buttons}>
+          {/* not set up yet: the bolt opens the setup, otherwise it switches the lights on and off */}
+          {round(lightsOn, lightsOn ? 'bolt.fill' : 'bolt.slash', 'Flash the room lights',
+            () => (linked ? change({ flashes: !set.flashes }) : router.push('/lights')))}
+          {round(set.screen, 'iphone', 'Flash the phone screen', () => change({ screen: !set.screen }))}
+        </View>
       </View>
-      <Pressable onPress={toggleFlashes} style={[s.flash, { bottom: insets.bottom + 32 }, linked && ha.flashes && s.flashOn]}
-        accessibilityRole="button" accessibilityLabel="Lightning flashes" accessibilityState={{ selected: linked && ha.flashes }}>
-        <SymbolView name={linked && ha.flashes ? 'bolt.fill' : 'bolt.slash'} size={24}
-          tintColor={linked && ha.flashes ? '#000' : '#8e8e93'} />
-      </Pressable>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.white, whiteStyle]} />
     </View>
   );
 }
@@ -103,9 +149,11 @@ export default function Thunderspace() {
 const s = StyleSheet.create({
   screen: { flex: 1 },
   top: { position: 'absolute', left: 20, right: 20 },
-  center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 8 },
-  title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
-  note: { color: '#8e8e93', fontSize: 14 },
-  flash: { position: 'absolute', alignSelf: 'center', width: 56, height: 56, borderRadius: 28, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
-  flashOn: { backgroundColor: '#24dfb2' },
+  panel: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+  value: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
+  slider: { width: '100%', height: 32, marginTop: 6 },
+  buttons: { flexDirection: 'row', gap: 20, marginTop: 18 },
+  round: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
+  roundOn: { backgroundColor: MINT },
+  white: { backgroundColor: '#fff' },
 });

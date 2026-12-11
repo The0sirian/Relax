@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
 import { FLOWER } from '@/flower/styles';
-import { progress, twist } from '@/art';
+import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
 import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
 import { TileGlow } from '@/TileGlow';
@@ -96,7 +96,11 @@ export default function Home() {
     top: -interpolate(m.value, [0, 1], [morph.box.y, 0]) - 1,
   }) : {});
   const leaving = useAnimatedStyle(() => ({ opacity: Math.max(0, 1 - m.value * 2) }));
+  // These lines are the only copy: the see-through sub-apps draw no idle text of their own.
+  const hintLine = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) * (1 - twist.value) }));
   const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) }));
+  const startLine = useAnimatedStyle(() => ({ opacity: 1 - live.value }));
+  const stopLine = useAnimatedStyle(() => ({ opacity: live.value }));
   const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
   const flying = useAnimatedStyle(() => {
     if (!morph) return {};
@@ -149,13 +153,18 @@ export default function Home() {
                 <Text style={s.name}>{morph.app === 'breathe' ? 'Breathe' : 'Thunderspace'}</Text>
               </Animated.View>
               {morph.app === 'breathe' ? (
-                <Animated.View style={[s.line, { top: height * 0.395 + target.breathe / 2 + 4 }, arriving]}>
+                <Animated.View style={[s.line, { top: height * 0.395 + target.breathe / 2 + 4 }, hintLine]}>
                   <Text style={s.hint}>Touch {flowerName(flower)} to start</Text>
                 </Animated.View>
               ) : (
                 <Animated.View style={[s.line, { top: height * 0.395 + flowerSize / 2 + 4, gap: 8 }, arriving]}>
                   <Text style={s.title}>Thunderspace</Text>
-                  <Text style={s.hint}>Touch the bolt to start</Text>
+                  <View>
+                    <Animated.View style={startLine}><Text style={s.hint}>Touch the bolt to start</Text></Animated.View>
+                    <Animated.View style={[StyleSheet.absoluteFill, { alignItems: 'center' }, stopLine]}>
+                      <Text style={s.hint}>Touch the bolt to stop</Text>
+                    </Animated.View>
+                  </View>
                 </Animated.View>
               )}
             </Animated.View>
