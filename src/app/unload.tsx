@@ -92,11 +92,12 @@ export default function Unload() {
       const widths = FONT.getGlyphWidths(FONT.getGlyphIDs(text));
       const sum = widths.reduce((a, b) => a + b, 0) || 1;
       const k = l.width / sum; // the real font is not exactly this one: stretch to the real width of the line
+      // the line box is taller than the font, and the text sits in the middle of it
       let x = l.x;
       [...text].forEach((ch, i) => {
         const w = (widths[i] ?? 0) * k;
         if (ch.trim()) {
-          letters.push({ ch, x, y: l.y + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()), dir: Math.max(-1, Math.min(1, (x - mid) / half)) });
+          letters.push({ ch, x, y: l.y + (l.height - l.ascender - Math.abs(l.descender)) / 2 + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()), dir: Math.max(-1, Math.min(1, (x - mid) / half)) });
         }
         x += w;
       });
