@@ -14,6 +14,7 @@ import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
 import { FADE, burst, cloud, cloudLamps, crossfade, dueClaps, isShake, lightLag, loudness } from '@/storm';
+import { FADE_IN_MS, FADE_OUT_MS, ramp, setVolume } from '@/sound';
 import { STORMS } from '@/storms';
 import { TopBar } from '@/TopBar';
 
@@ -27,21 +28,6 @@ function pairOf(id: string, sound: number) {
   return pair;
 }
 
-const FADE_IN_MS = 3000;
-const FADE_OUT_MS = 2000;
-// Calls `step` with 0..1 over `ms`.
-function ramp(ms: number, step: (x: number) => void, done?: () => void) {
-  const start = Date.now();
-  const timer = setInterval(() => {
-    const x = Math.min((Date.now() - start) / ms, 1);
-    step(x);
-    if (x < 1) return;
-    clearInterval(timer);
-    done?.();
-  }, 50);
-  return timer;
-}
-const setVolume = (player: AudioPlayer, volume: number) => Object.assign(player, { volume });
 let fadingOut: ReturnType<typeof setInterval> | undefined;
 
 export default function Thunderspace() {

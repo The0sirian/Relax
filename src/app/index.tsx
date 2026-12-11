@@ -1,4 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -18,6 +19,18 @@ type App = 'breathe' | 'thunderspace';
 type Box = ComponentRef<typeof View>;
 type Morph = { app: App; box: Rect; icon: Rect };
 type Rect = { x: number; y: number; w: number; h: number };
+
+// The newer sub-apps simply fade in.
+const MORE: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; icon: SFSymbol }[] = [
+  { path: '/hearth', name: 'Hearth', icon: 'flame.fill' },
+  { path: '/train', name: 'Night Train', icon: 'tram.fill' },
+  { path: '/scan', name: 'Body Scan', icon: 'figure.stand' },
+  { path: '/tides', name: 'Tides', icon: 'water.waves' },
+  { path: '/aurora', name: 'Aurora', icon: 'sparkles' },
+  { path: '/unload', name: 'Unload', icon: 'wind' },
+  { path: '/focus', name: 'Focus', icon: 'timer' },
+  { path: '/ripples', name: 'Ripples', icon: 'dot.radiowaves.left.and.right' },
+];
 
 const OPEN_MS = 700;
 const EASE = Easing.inOut(Easing.sin);
@@ -70,7 +83,7 @@ export default function Home() {
   };
 
   const Comp = FLOWER[flower];
-  const size = height * 0.24;
+  const size = Math.min(height * 0.12, (width - 54) * 0.3);
   const bolt = size * 0.65;
   // Where each sub-app draws its icon.
   // The bolt fills its box more than the flower does, so 70% looks about the same size.
@@ -138,10 +151,21 @@ export default function Home() {
     <View style={s.screen}>
       <Animated.View style={[s.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }, rest]}>
         <View style={s.barSpace} />
-        {tile('breathe', 'Breathe',
-          <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>)}
-        {tile('thunderspace', 'Thunderspace',
-          <View style={{ width: bolt, height: bolt }}><Bolt size={bolt} /></View>)}
+        <View style={s.big}>
+          {tile('breathe', 'Breathe',
+            <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>)}
+          {tile('thunderspace', 'Thunderspace',
+            <View style={{ width: bolt, height: size, justifyContent: 'center' }}><Bolt size={bolt} /></View>)}
+        </View>
+        <View style={s.grid}>
+          {MORE.map((app) => (
+            <Pressable key={app.path} onPress={() => { if (!busy.current) router.push(app.path); }} style={s.small}
+              accessibilityRole="button" accessibilityLabel={app.name}>
+              <SymbolView name={app.icon} size={30} tintColor="#7fe9cf" />
+              <Text style={s.smallName}>{app.name}</Text>
+            </Pressable>
+          ))}
+        </View>
       </Animated.View>
       {/* The sub-app's own texts lie exactly over the ones in here. */}
       {morph && (
@@ -188,8 +212,12 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   content: { flex: 1, paddingHorizontal: 20, gap: 14 },
   wrap: { flex: 1 },
+  big: { flex: 1.4, flexDirection: 'row', gap: 14 },
+  grid: { flex: 3, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: 14 },
+  small: { flexGrow: 1, flexBasis: '47%', borderRadius: 22, backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  smallName: { color: '#f5f5f7', fontSize: 16, fontWeight: '600' },
   box: { flex: 1, borderRadius: 28, backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 12, overflow: 'hidden' },
-  name: { color: '#f5f5f7', fontSize: 22, fontWeight: '600' },
+  name: { color: '#f5f5f7', fontSize: 19, fontWeight: '600' },
   abs: { position: 'absolute' },
   sheet: { overflow: 'hidden', borderWidth: 1 },
   line: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },

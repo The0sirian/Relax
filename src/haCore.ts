@@ -107,3 +107,43 @@ export async function flash(ha: Ha, ids: string[], send: Send = fetch, pulses: P
     busy = false;
   }
 }
+// How a lamp should look: brightness in percent, a colour, and how many seconds the bulb takes to get there.
+export type Look = { bright: number; rgb: [number, number, number]; fade: number };
+const AMBIENT = 'relax_ambient';
+let restoring: Promise<unknown> = Promise.resolve(); // the session before may still be putting lamps back
+
+// Colour the lamps for as long as a sub-app runs. They are remembered first and put back by `stop`.
+// One command at a time: a `set` that arrives while the last is still on its way is dropped.
+export function ambient(ha: Ha, ids: string[], send: Send = fetch, settleMs = 700) {
+  const off0: string[] = [];
+  let stopped = false;
+  let busy = false;
+  const ready = restoring.then(async () => {
+    await Promise.all(ids.map((id) => call(ha, `states/${id}`, undefined, send)
+      .then((s) => { if (s.state === 'off') off0.push(id); }, () => {})));
+    await call(ha, 'services/scene/create', { scene_id: AMBIENT, snapshot_entities: ids }, send);
+    return true;
+  }).catch(() => false); // not remembered, so nothing is changed
+  let tail: Promise<unknown> = ready;
+  return {
+    set({ bright, rgb, fade }: Look, lamps: string[] = ids) {
+      if (busy || stopped || !lamps.length) return;
+      busy = true;
+      tail = ready.then((ok) => ok && call(ha, 'services/light/turn_on',
+        { entity_id: lamps, brightness_pct: Math.max(1, Math.round(bright)), rgb_color: rgb, transition: fade }, send))
+        .catch(() => {}).finally(() => { busy = false; });
+    },
+    stop() {
+      if (stopped) return restoring;
+      stopped = true;
+      return (restoring = tail.then(async () => {
+        if (!(await ready)) return;
+        await call(ha, 'services/scene/turn_on', { entity_id: `scene.${AMBIENT}`, transition: 1 }, send);
+        if (off0.length) {
+          await wait(settleMs); // bulbs drop commands that come too fast
+          await off(ha, off0, send);
+        }
+      }).catch(() => {}));
+    },
+  };
+}

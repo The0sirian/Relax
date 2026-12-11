@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { cleanUrl, flash, getLights, pickLights, settle } from '../src/haCore.ts';
+import { ambient, cleanUrl, flash, getLights, pickLights, settle } from '../src/haCore.ts';
 
 assert.equal(cleanUrl(' homeassistant.local:8123/ '), 'http://homeassistant.local:8123');
 assert.equal(cleanUrl('https://x.example'), 'https://x.example');
@@ -70,4 +70,20 @@ assert.deepEqual(log, ['services/light/turn_off']);
 log = [];
 await flash(ha, ['light.a'], lamp(log), [{ on: 0, off: 0 }], 0);
 assert.ok(!log.includes('services/light/turn_off'));
+// ambient: remembered first, one command at a time, put back at the end, dark lamps off again
+state = 'off';
+log = [];
+let amb = ambient(ha, ['light.a'], lamp(log), 0);
+amb.set({ bright: 40, rgb: [1, 2, 3], fade: 1 });
+amb.set({ bright: 50, rgb: [1, 2, 3], fade: 1 }); // dropped
+await amb.stop();
+assert.deepEqual(log, ['states/light.a', 'services/scene/create', 'services/light/turn_on', 'services/scene/turn_on', 'services/light/turn_off']);
+amb.set({ bright: 40, rgb: [1, 2, 3], fade: 1 });
+assert.equal(log.length, 5, 'nothing after stop');
+// no snapshot, no change
+log = [];
+amb = ambient(ha, ['light.a'], fake(log, 'scene/create'), 0);
+amb.set({ bright: 40, rgb: [1, 2, 3], fade: 1 });
+await amb.stop();
+assert.deepEqual(log, ['services/scene/create']);
 console.log('ha ok');
