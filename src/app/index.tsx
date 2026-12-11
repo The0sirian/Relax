@@ -3,12 +3,11 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
-  Easing, type SharedValue, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
+  Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
-import { useClock } from '@/shell/hooks';
 import { FLOWER } from '@/flower/styles';
 import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
@@ -22,42 +21,25 @@ type Morph = { app: App; box: Rect; icon: Rect };
 type Rect = { x: number; y: number; w: number; h: number };
 
 const NAMES: Record<App, string> = { breathe: 'Breathe', thunderspace: 'Thunderspace' };
-// The others open with a plain fade. Each has a simple icon that moves a little.
-type Motion = 'flicker' | 'rock' | 'breathe' | 'wave' | 'shimmer' | 'float' | 'pulse';
-const OTHERS: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; icon: SFSymbol; color: string; motion: Motion }[] = [
-  { path: '/hearth', name: 'Hearth', icon: 'flame.fill', color: '#ff9a3d', motion: 'flicker' },
-  { path: '/train', name: 'Night Train', icon: 'tram.fill', color: '#7fb2ff', motion: 'rock' },
-  { path: '/scan', name: 'Body Scan', icon: 'figure.stand', color: '#7fe9cf', motion: 'breathe' },
-  { path: '/tides', name: 'Tides', icon: 'water.waves', color: '#4fb3ff', motion: 'wave' },
-  { path: '/aurora', name: 'Aurora', icon: 'sparkles', color: '#b58cff', motion: 'shimmer' },
-  { path: '/unload', name: 'Unload', icon: 'wind', color: '#bfe9ff', motion: 'float' },
-  { path: '/focus', name: 'Focus', icon: 'timer', color: '#7fe9cf', motion: 'breathe' },
-  { path: '/ripples', name: 'Ripples', icon: 'dot.radiowaves.left.and.right', color: '#35c4f0', motion: 'pulse' },
+// All of them open with a fade. The icons of the newer ones do not move yet.
+const OTHERS: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; icon: SFSymbol; color: string }[] = [
+  { path: '/hearth', name: 'Hearth', icon: 'flame.fill', color: '#ff9a3d' },
+  { path: '/train', name: 'Night Train', icon: 'tram.fill', color: '#7fb2ff' },
+  { path: '/scan', name: 'Body Scan', icon: 'figure.stand', color: '#7fe9cf' },
+  { path: '/tides', name: 'Tides', icon: 'water.waves', color: '#4fb3ff' },
+  { path: '/aurora', name: 'Aurora', icon: 'sparkles', color: '#b58cff' },
+  { path: '/unload', name: 'Unload', icon: 'wind', color: '#bfe9ff' },
+  { path: '/focus', name: 'Focus', icon: 'timer', color: '#7fe9cf' },
+  { path: '/ripples', name: 'Ripples', icon: 'dot.radiowaves.left.and.right', color: '#35c4f0' },
 ];
 
-function TileIcon({ icon, color, motion, clock, size }: { icon: SFSymbol; color: string; motion: Motion; clock: SharedValue<number>; size: number }) {
-  const style = useAnimatedStyle(() => {
-    const t = clock.value;
-    switch (motion) {
-      case 'flicker': return { opacity: 0.8 + 0.2 * Math.sin(t * 7) * Math.sin(t * 2.3), transform: [{ scale: 1 + 0.05 * Math.sin(t * 5.1) }] };
-      case 'rock': return { transform: [{ translateX: 2.5 * Math.sin(t * 3) }, { translateY: 1.2 * Math.sin(t * 6) }] };
-      case 'breathe': return { opacity: 0.75 + 0.25 * Math.sin(t * 1.2), transform: [{ scale: 1 + 0.05 * Math.sin(t * 1.2) }] };
-      case 'wave': return { transform: [{ translateY: 4 * Math.sin(t * 1.3) }] };
-      case 'shimmer': return { opacity: 0.6 + 0.4 * Math.sin(t * 1.7) * Math.sin(t * 0.7 + 1) };
-      case 'float': return { opacity: 0.8 + 0.2 * Math.sin(t * 0.9), transform: [{ translateY: -5 * Math.sin(t * 0.9) }] };
-      default: return { transform: [{ scale: 1 + 0.08 * Math.sin(t * 1.6) }] };
-    }
-  });
-  return <Animated.View style={style}><SymbolView name={icon} size={size} tintColor={color} /></Animated.View>;
-}
-
-const OPEN_MS = 700;
+const FADE_MS = 350;
 const EASE = Easing.inOut(Easing.sin);
 const rectOf = (v: Box | null) =>
   new Promise<Rect>((done) => v?.measureInWindow((x, y, w, h) => done({ x, y, w, h })));
 
-// Start screen: one box per sub-app. Breathe and Thunderspace grow to fill the screen and their icon travels
-// to where the sub-app draws it, so the screen change is not seen. The others fade in.
+// Start screen: one box per sub-app, and all of them open with a fade. Breathe and Thunderspace are drawn by this
+// screen (their own screens are see-through), so for them the full-screen picture fades in here before they open.
 export default function Home() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -70,7 +52,6 @@ export default function Home() {
   useEffect(() => onSettings((v) => setFlower(v.flower)), []);
   const boxes = useRef<Partial<Record<App, Box | null>>>({});
   const icons = useRef<Partial<Record<App, Box | null>>>({});
-  const clock = useClock();
   // The glow behind the tiles is not drawn while a sub-app is open above the start screen.
   const [shown, setShown] = useState(true);
   useFocusEffect(useCallback(() => { setShown(true); return () => setShown(false); }, []));
@@ -85,8 +66,8 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     loadSettings().then((v) => setFlower(v.flower));
     if (!morphRef.current) return;
-    m.set(withTiming(0, { duration: OPEN_MS, easing: EASE }));
-    const t = setTimeout(() => { veil.set(0); morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, OPEN_MS);
+    veil.set(withTiming(0, { duration: FADE_MS }));
+    const t = setTimeout(() => { m.set(0); morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, FADE_MS);
     return () => clearTimeout(t);
   }, [m, veil, breatheIdle]));
 
@@ -98,10 +79,10 @@ export default function Home() {
     setMorph(next);
     // A new canvas needs a few frames to draw; showing it sooner made the icon blink.
     await new Promise((done) => setTimeout(done, 100));
-    veil.set(1);
-    progress.set(withTiming(0.7, { duration: OPEN_MS, easing: EASE })); // where Breathe starts
-    m.set(withTiming(1, { duration: OPEN_MS, easing: EASE }));
-    setTimeout(() => router.push(`/${app}`), OPEN_MS);
+    progress.set(withTiming(0.7, { duration: FADE_MS, easing: EASE })); // where Breathe starts
+    m.set(1);
+    veil.set(withTiming(1, { duration: FADE_MS }));
+    setTimeout(() => router.push(`/${app}`), FADE_MS);
   };
 
   const Comp = FLOWER[flower];
@@ -136,7 +117,7 @@ export default function Home() {
   const arriving = useAnimatedStyle(() => ({ opacity: Math.max(0, m.value * 2 - 1) }));
   const startLine = useAnimatedStyle(() => ({ opacity: 1 - live.value }));
   const stopLine = useAnimatedStyle(() => ({ opacity: live.value }));
-  const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
+  const homeIcon = useAnimatedStyle(() => ({ opacity: veil.value }));
   const flying = useAnimatedStyle(() => {
     if (!morph) return {};
     const { icon, app } = morph;
@@ -149,7 +130,7 @@ export default function Home() {
       transform: [{ scale: interpolate(m.value, [0, 1], [icon.w / end, 1]) }],
     };
   });
-  const rest = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
+  const rest = useAnimatedStyle(() => ({ opacity: 1 - veil.value }));
   const veiled = useAnimatedStyle(() => ({ opacity: veil.value }));
 
   const tile = (app: App, name: string, icon: React.ReactNode) => (
@@ -176,7 +157,7 @@ export default function Home() {
           {OTHERS.map((app) => (
             <Pressable key={app.path} onPress={() => { if (!busy.current) router.push(app.path); }} style={[s.box, { width: side, height: side }]}
               accessibilityRole="button" accessibilityLabel={app.name}>
-              <TileIcon icon={app.icon} color={app.color} motion={app.motion} clock={clock} size={size} />
+              <SymbolView name={app.icon} size={size} tintColor={app.color} />
               <Text style={s.name}>{app.name}</Text>
             </Pressable>
           ))}
