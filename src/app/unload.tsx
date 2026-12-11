@@ -56,7 +56,7 @@ export default function Unload() {
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [stars, setStars] = useState<Star[]>([]);
 
-  const ready = phase === 'going' && !!where && glyphs.length > 0; // the letters are drawn: the input can step aside
+  const [hidden, setHidden] = useState(false); // the typed text steps aside once the drawn letters are on screen
 
   const release = () => {
     if (!text.trim()) return;
@@ -64,6 +64,7 @@ export default function Unload() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     setWhere(null);
     setGlyphs([]);
+    setHidden(false);
     setStars([]);
     fly.set(0);
     setPhase('going');
@@ -73,7 +74,8 @@ export default function Unload() {
   // Place every letter where the centred text has it (positions relative to the text), and give each some stars.
   const sow = (e: TextLayoutEvent) => {
     const lines = e.nativeEvent.lines;
-    const wide = Math.max(1, ...lines.map((l) => l.x + l.width));
+    const left = Math.min(...lines.map((l) => l.x)), right = Math.max(...lines.map((l) => l.x + l.width));
+    const mid = (left + right) / 2, half = Math.max(1, (right - left) / 2), wide = Math.max(1, right);
     const letters: Glyph[] = [];
     lines.forEach((l, li) => {
       const text = l.text.replace(/\n$/, '');
@@ -84,7 +86,7 @@ export default function Unload() {
       [...text].forEach((ch, i) => {
         const w = (widths[i] ?? 0) * k;
         if (ch.trim()) {
-          letters.push({ ch, x, y: l.y + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()), dir: 2 * (x / wide) - 1 });
+          letters.push({ ch, x, y: l.y + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()), dir: Math.max(-1, Math.min(1, (x - mid) / half)) });
         }
         x += w;
       });
@@ -93,15 +95,16 @@ export default function Unload() {
     setGlyphs(letters);
     setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
       x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.06 * Math.random(),
-      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 260 * g.dir + (Math.random() - 0.5) * 520, r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 300 * g.dir + (Math.random() - 0.5) * 360, r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
     }))));
   };
 
   useEffect(() => {
     if (phase !== 'going' || !where || !stars.length) return;
-    fly.set(withTiming(1, { duration: AWAY_MS }));
-    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS);
-    return () => clearTimeout(done);
+    // A new canvas needs a moment to draw its first frame; until then the typed text stays, so nothing blinks.
+    const go = setTimeout(() => { setHidden(true); fly.set(withTiming(1, { duration: AWAY_MS })); }, 250);
+    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS + 250);
+    return () => { clearTimeout(go); clearTimeout(done); };
   }, [phase, where, stars.length, fly]);
 
   return (
@@ -111,7 +114,7 @@ export default function Unload() {
       {phase !== 'gone' && (
         <View style={s.middle} pointerEvents="box-none">
           {/* the return key lets it go */}
-          <TextInput style={[s.said, ready && { color: 'transparent' }]} editable={phase === 'write'} value={text} onChangeText={setText} multiline submitBehavior="submit" returnKeyType="done"
+          <TextInput style={[s.said, hidden && { color: 'transparent' }]} editable={phase === 'write'} value={text} onChangeText={setText} multiline submitBehavior="submit" returnKeyType="done"
             onSubmitEditing={release} placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
             accessibilityLabel="Your worry" />
         </View>
