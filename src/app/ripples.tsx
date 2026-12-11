@@ -45,7 +45,7 @@ export default function Ripples() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [drops, setDrops] = useState<Drop[]>([]);
-  const lamps = useLamps(true);
+  const lamps = useLamps(true, 'ripples');
   const next = useRef(0);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function Ripples() {
       <View style={[s.bottom, { bottom: insets.bottom + 20 }]} pointerEvents="box-none">
         {!drops.length && <Text style={s.hint}>Touch the water</Text>}
         <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights" on={lamps.on}
-          onPress={() => (lamps.linked ? lamps.toggle() : router.push('/lights'))} />
+          onPress={() => router.push({ pathname: '/lights', params: { app: lamps.app, title: 'Ripples' } })} />
       </View>
     </View>
   );

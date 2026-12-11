@@ -20,7 +20,7 @@ export default function Focus() {
   const rest = PLANS.find((p) => p.value === work)?.rest ?? 5;
   const [now, setNow] = useState(() => focusAt(0, 25, 5));
   const fill = useSharedValue(0);
-  const lamps = useLamps(running);
+  const lamps = useLamps(running, 'focus');
   const shown = running ? now : focusAt(0, work, rest);
 
   useEffect(() => {

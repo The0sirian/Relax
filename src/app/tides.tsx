@@ -29,7 +29,7 @@ export default function Tides() {
   const [running, setRunning] = useState(false);
   const t = useClock();
   const swell = useSharedValue(0.3);
-  const lamps = useLamps(running);
+  const lamps = useLamps(running, 'tides');
   const { set } = lamps;
 
   useEffect(() => {

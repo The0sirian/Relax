@@ -45,7 +45,7 @@ export default function Aurora() {
   const t = useClock();
   const fx = useSharedValue(width / 2);
   const fy = useSharedValue(-400); // far away: no pull
-  const lamps = useLamps(running);
+  const lamps = useLamps(running, 'aurora');
   const { set, ids } = lamps;
   const lampKey = ids.join();
 

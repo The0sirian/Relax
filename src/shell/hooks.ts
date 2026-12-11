@@ -5,9 +5,9 @@ import { useAnimatedStyle, useFrameCallback, useSharedValue, withDelay, withSequ
 
 import { type HaSettings, loadHa } from '@/ha';
 import { type Look, ambient } from '@/haCore';
+import { type Lamps, loadLamps } from '@/lampPrefs';
 import { isShake } from '@/storm';
 
-import { usePrefs } from './prefs';
 
 // Seconds since the screen opened, for drawings that move on their own.
 export function useClock() {
@@ -40,13 +40,15 @@ export function useFade(running: boolean) {
 }
 
 // The room lamps picked for Home Assistant. While running they follow `set`, and they are put back after.
-export function useLamps(running: boolean) {
+// `app` names the sub-app and its own choice of lamps, set on its lights screen.
+export function useLamps(running: boolean, app: string) {
   const [ha, setHa] = useState<HaSettings | null>(null);
-  useFocusEffect(useCallback(() => { loadHa().then(setHa); }, []));
-  const [{ on }, change] = usePrefs('glow', { on: true });
-  const linked = !!(ha?.url && ha.token && ha.lights.length);
+  const [mine, setMine] = useState<Lamps>({ on: true, picks: [] });
+  useFocusEffect(useCallback(() => { loadHa().then(setHa); loadLamps(app).then(setMine); }, [app]));
+  const { on, picks } = mine;
+  const linked = !!(ha?.url && ha.token && picks.length);
   const session = useRef<ReturnType<typeof ambient> | null>(null);
-  const key = linked && on && running ? JSON.stringify([ha.url, ha.token, ha.lights]) : '';
+  const key = linked && on && running ? JSON.stringify([ha.url, ha.token, picks]) : '';
   useEffect(() => {
     if (!key) return;
     const [url, token, ids] = JSON.parse(key) as [string, string, string[]];
@@ -55,7 +57,7 @@ export function useLamps(running: boolean) {
     return () => { session.current = null; now.stop(); };
   }, [key]);
   const set = useCallback((look: Look, lamps?: string[]) => session.current?.set(look, lamps), []);
-  return { linked, on: linked && on, toggle: () => change({ on: !on }), ids: key ? (ha?.lights ?? []) : [], set };
+  return { app, linked, on: linked && on, ids: key ? picks : [], set };
 }
 
 // Time left of a session of `minutes`, counted from the clock, so a sleeping phone does not slow it down.

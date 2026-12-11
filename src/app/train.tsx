@@ -31,7 +31,7 @@ export default function NightTrain() {
   const [{ minutes }, change] = usePrefs('train', { minutes: 30 });
   const t = useClock();
   const station = useSharedValue(0); // 0..1 while a station goes by
-  const lamps = useLamps(running);
+  const lamps = useLamps(running, 'train');
   const left = useCountdown(running, minutes, () => setRunning(false));
 
   useEffect(() => {

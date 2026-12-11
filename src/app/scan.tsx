@@ -32,7 +32,7 @@ export default function BodyScan() {
   const [running, setRunning] = useState(false);
   const [{ secs, voice }, change] = usePrefs('scan', { secs: 20, voice: true });
   const [step, setStep] = useState(0);
-  const lamps = useLamps(running);
+  const lamps = useLamps(running, 'scan');
 
   useEffect(() => {
     if (!running) return;

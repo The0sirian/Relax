@@ -50,7 +50,7 @@ export default function Hearth() {
   const [{ minutes, rain }, change] = usePrefs('hearth', { minutes: 30, rain: false });
   const t = useClock();
   const burn = useSharedValue(EMBERS);
-  const lamps = useLamps(running);
+  const lamps = useLamps(running, 'hearth');
   const left = useCountdown(running, minutes, () => setRunning(false));
 
   // the fire slowly burns down to embers

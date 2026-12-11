@@ -62,7 +62,7 @@ export function Screen({ title, hint, art, running, onToggle, lamps, controls, b
         <View style={s.buttons}>
           {lamps && (
             <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights" on={lamps.on}
-              onPress={() => (lamps.linked ? lamps.toggle() : router.push('/lights'))} />
+              onPress={() => router.push({ pathname: '/lights', params: { app: lamps.app, title } })} />
           )}
           {buttons}
         </View>

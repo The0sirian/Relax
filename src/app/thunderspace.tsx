@@ -246,7 +246,7 @@ export default function Thunderspace() {
           {/* not set up yet: the bolt opens the setup, otherwise it switches the lights on and off */}
           {round(lightsOn, !lightsOn ? 'bolt.slash' : set.cloud ? 'cloud.bolt.fill' : 'bolt.fill',
             !lightsOn ? 'Room lights off' : set.cloud ? 'Room lights: surrounded' : 'Room lights: flashes',
-            () => (linked ? nextLights() : router.push('/lights')))}
+            () => (linked ? nextLights() : router.push({ pathname: '/lights', params: { app: 'storm', title: 'Thunderspace' } })))}
           {round(set.screen, 'iphone', 'Flash the phone screen', () => change({ screen: !set.screen }))}
           {AirPlayButton && (
             <View style={s.round} accessibilityLabel="Choose speakers">
