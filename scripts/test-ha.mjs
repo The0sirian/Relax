@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { cleanUrl, flash, getLights, pickLights } from '../src/haCore.ts';
+import { cleanUrl, flash, getLights, pickLights, settle } from '../src/haCore.ts';
 
 assert.equal(cleanUrl(' homeassistant.local:8123/ '), 'http://homeassistant.local:8123');
 assert.equal(cleanUrl('https://x.example'), 'https://x.example');
@@ -14,7 +14,7 @@ assert.equal(new Set(loud).size, 4);
 
 const ha = { url: 'http://h', token: 't' };
 const fake = (log, fail) => async (url, init) => {
-  log.push(url.replace('http://h/api/', ''));
+  if (!url.includes('/states/')) log.push(url.replace('http://h/api/', ''));
   assert.equal(init.headers.Authorization, 'Bearer t');
   const ok = !(fail && url.endsWith(fail));
   return { ok, status: ok ? 200 : 500, json: async () => url.endsWith('template') ? [['light.b', 'Bedroom']] : [
@@ -49,4 +49,25 @@ log = [];
 await flash(ha, ['light.a'], fake(log), [{ on: 0, off: 0 }, { on: 0, off: 0 }]);
 assert.equal(log.filter((p) => p === 'services/light/turn_on').length, 3); // on, dim, on
 assert.equal(log.at(-1), 'services/scene/turn_on');
+// a lamp that was off gets an extra off, also at the next flash and when the storm ends
+let state = 'off';
+const lamp = (log) => async (url) => {
+  log.push(url.replace('http://h/api/', ''));
+  return { ok: true, status: 200, json: async () => ({ state }) };
+};
+await settle(ha, fake([]), 0);
+log = [];
+await flash(ha, ['light.a'], lamp(log), [{ on: 0, off: 0 }], 0);
+assert.equal(log.at(-1), 'services/light/turn_off');
+state = 'on'; // it missed the off
+log = [];
+await flash(ha, ['light.a'], lamp(log), [{ on: 0, off: 0 }], 0);
+assert.equal(log.at(-1), 'services/light/turn_off');
+log = [];
+await settle(ha, lamp(log), 0);
+assert.deepEqual(log, ['services/light/turn_off']);
+// a lamp that was already on is left on
+log = [];
+await flash(ha, ['light.a'], lamp(log), [{ on: 0, off: 0 }], 0);
+assert.ok(!log.includes('services/light/turn_off'));
 console.log('ha ok');

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
-import { type Light, cleanUrl, flash, getLights } from '@/haCore';
+import { type Light, cleanUrl, flash, getLights, settle } from '@/haCore';
 
 const MINT = '#24dfb2';
 
@@ -44,7 +44,7 @@ export default function Lights() {
 
   const rooms = [...new Set(lights.map((l) => l.room))];
 
-  const test = () => flash(ha, ha.lights).catch(() => setNote('The test flash did not work.'));
+  const test = () => flash(ha, ha.lights).then(() => settle(ha)).catch(() => setNote('The test flash did not work.'));
 
   return (
     <ScrollView style={s.screen} keyboardShouldPersistTaps="handled"

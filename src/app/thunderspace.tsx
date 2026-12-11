@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
-import { flash, pickLights } from '@/haCore';
+import { flash, pickLights, settle } from '@/haCore';
 import { OFTEN, burst, timing } from '@/storm';
 import { TopBar } from '@/TopBar';
 
@@ -86,6 +86,8 @@ export default function Thunderspace() {
       live.set(withTiming(0, { duration: 600 }));
       strike.set(0);
       white.set(0);
+      const now = setRef.current;
+      if (now.url && now.token) settle(now).catch(() => {});
       try {
         [rain, ...claps].forEach((p) => p.pause());
       } catch {
