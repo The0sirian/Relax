@@ -1,0 +1,224 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Thunder marker</title>
+<style>
+  body { background: #000; color: #f5f5f7; font: 15px system-ui; max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+  button, .pick { background: #1c1c1e; color: #f5f5f7; border: 0; border-radius: 10px; padding: 9px 14px; font: inherit; cursor: pointer; }
+  button:hover, .pick:hover { background: #2c2c2e; }
+  audio, input[type=range] { accent-color: #24dfb2; }
+  audio { width: 100%; margin: 12px 0; }
+  #scroll { overflow-x: auto; background: #0c0c0e; border-radius: 12px; }
+  canvas { position: sticky; left: 0; display: block; height: 180px; cursor: pointer; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 3px 10px 3px 0; border-bottom: 1px solid #1c1c1e; }
+  #note { color: #8e8e93; }
+</style>
+
+<h2>Thunder marker</h2>
+<div class="row">
+  <label class="pick">Open MP3 <input id="file" type="file" accept="audio/*" hidden></label>
+  <span id="note">Pick a recording. A one-hour file takes about half a minute.</span>
+</div>
+<div id="app" hidden>
+  <audio id="player" controls></audio>
+  <div id="scroll"><canvas id="wave"></canvas><div id="wide"></div></div>
+  <div class="row">
+    <label>Sensitivity <input id="sens" type="range" min="1" max="20" value="13"></label>
+    <b id="count"></b>
+    <button id="add">Add clap here (A)</button>
+    <button id="undo">Undo my changes</button>
+    <button id="save">Export</button>
+  </div>
+  <p id="keys">Click the picture to jump there. N = next clap, P = previous, D = delete the clap being played, space = play or pause.</p>
+  <table id="list"></table>
+</div>
+
+<script id="detect">
+// Pure detection: also run by scripts/test-marker.mjs.
+const STEP = 0.1; // seconds per loudness value
+
+// Loudness in dB of the low rumble, one value per STEP. Rain is mostly higher than `cut`.
+function rumble(samples, rate, cut = 150) {
+  const w = 2 * Math.PI * cut / rate, a = Math.sin(w) / Math.SQRT2, c = Math.cos(w);
+  const b0 = (1 - c) / 2 / (1 + a), b1 = (1 - c) / (1 + a), a1 = -2 * c / (1 + a), a2 = (1 - a) / (1 + a);
+  const s = [[0, 0], [0, 0]]; // two filters in a row, for a steeper cut
+  const size = Math.round(rate * STEP);
+  const out = new Float32Array(Math.floor(samples.length / size));
+  for (let i = 0; i < out.length; i++) {
+    let sum = 0;
+    for (let k = i * size; k < (i + 1) * size; k++) {
+      let v = samples[k];
+      for (const z of s) {
+        const y = b0 * v + z[0];
+        z[0] = b1 * v - a1 * y + z[1];
+        z[1] = b0 * v - a2 * y;
+        v = y;
+      }
+      sum += v * v;
+    }
+    out[i] = 10 * Math.log10(sum / size + 1e-12);
+  }
+  return out;
+}
+
+// How far each value stands above the quiet level of the minute around it.
+function above(db) {
+  const out = new Float32Array(db.length);
+  for (let i = 0; i < db.length; i += 10) {
+    const near = db.slice(Math.max(0, i - 300), i + 300).sort();
+    const base = near[Math.floor(near.length * 0.3)];
+    for (let k = i; k < Math.min(i + 10, db.length); k++) out[k] = db[k] - base;
+  }
+  return out;
+}
+
+// A clap is at least half a second above `limit` dB; it ends after 2 s back under half of that.
+function claps(ex, limit) {
+  const found = [];
+  for (let i = 0; i < ex.length; i++) {
+    if (ex[i] <= limit) continue;
+    let j = i, quiet = 0, loud = 0, peak = 0;
+    for (; j < ex.length && quiet < 20; j++) {
+      quiet = ex[j] < limit / 2 ? quiet + 1 : 0;
+      if (ex[j] > limit) loud++;
+      if (ex[j] > peak) peak = ex[j];
+    }
+    let start = i; // the light should come at the first rise, not where it passes the limit
+    while (start > 0 && i - start < 20 && ex[start - 1] > limit / 2) start--;
+    if (loud >= 5) found.push({ t: +(start * STEP).toFixed(1), end: +((j - quiet) * STEP).toFixed(1), peak });
+    i = j;
+  }
+  return found;
+}
+</script>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const PX = 6; // pixels per second in the picture
+let ex, name = '', duration = 0, found = [], edits = { added: [], removed: [] };
+
+const limit = () => 21 - $('sens').value;
+const time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const keep = () => { try { localStorage.setItem(name, JSON.stringify({ ...edits, sens: $('sens').value })); } catch {} };
+const near = (a, b) => Math.abs(a - b) < 2;
+
+function refresh() {
+  const auto = claps(ex, limit()).filter((c) => !edits.removed.some((r) => near(r, c.t)));
+  found = auto.concat(edits.added).sort((a, b) => a.t - b.t);
+  $('count').textContent = `${found.length} claps`;
+  $('list').replaceChildren(...found.map((c, i) => {
+    const row = document.createElement('tr');
+    for (const text of [i + 1, time(c.t), `${(c.end - c.t).toFixed(0)} s`, `+${c.peak.toFixed(0)} dB`]) row.insertCell().textContent = text;
+    for (const [label, run] of [['Play', () => play(c)], ['Delete', () => remove(c)]]) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.onclick = run;
+      row.insertCell().append(b);
+    }
+    return row;
+  }));
+  draw();
+}
+
+function draw() {
+  const canvas = $('wave'), g = canvas.getContext('2d');
+  const w = (canvas.width = $('scroll').clientWidth), h = (canvas.height = 180);
+  canvas.style.width = `${w}px`;
+  const left = $('scroll').scrollLeft / PX;
+  const x = (t) => (t - left) * PX;
+  g.fillStyle = '#12302a';
+  for (const c of found) g.fillRect(x(c.t), 0, (c.end - c.t) * PX, h);
+  g.fillStyle = '#8e8e93';
+  for (let px = 0; px < w; px++) {
+    const i = Math.floor((left + px / PX) / STEP);
+    if (i < ex.length) g.fillRect(px, h - 18, 1, -Math.max(1, ex[i]) * 7);
+  }
+  g.fillStyle = '#24dfb2';
+  for (const c of found) g.fillRect(x(c.t), 0, 2, h);
+  g.fillStyle = '#f5f5f7';
+  for (let t = Math.ceil(left / 30) * 30; x(t) < w; t += 30) g.fillText(time(t), x(t) + 2, h - 4);
+  g.fillRect(x($('player').currentTime), 0, 1, h);
+}
+
+function play(c) {
+  $('player').currentTime = Math.max(0, c.t - 2);
+  $('player').play();
+}
+
+function remove(c) {
+  if (edits.added.includes(c)) edits.added = edits.added.filter((a) => a !== c);
+  else edits.removed.push(c.t);
+  keep();
+  refresh();
+}
+
+function add() {
+  const t = +$('player').currentTime.toFixed(1);
+  const peak = Math.max(...ex.slice(t / STEP, t / STEP + 50), 0);
+  edits.added.push({ t, end: Math.min(t + 5, duration), peak });
+  keep();
+  refresh();
+}
+
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  if (!file) return;
+  $('app').hidden = true;
+  $('note').textContent = 'Listening to the whole recording...';
+  try {
+    // 8 kHz is plenty for rumble and keeps an hour of sound small enough for the browser
+    const audio = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await file.arrayBuffer());
+    const mono = audio.getChannelData(0);
+    for (let c = 1; c < audio.numberOfChannels; c++) audio.getChannelData(c).forEach((v, i) => { mono[i] = (mono[i] + v) / 2; });
+    ex = above(rumble(mono, audio.sampleRate));
+    name = file.name;
+    duration = audio.duration;
+  } catch {
+    $('note').textContent = 'This file could not be read.';
+    return;
+  }
+  const kept = JSON.parse(localStorage.getItem(name) || '{}');
+  edits = { added: kept.added || [], removed: kept.removed || [] };
+  if (kept.sens) $('sens').value = kept.sens;
+  URL.revokeObjectURL($('player').src);
+  $('player').src = URL.createObjectURL(file);
+  $('note').textContent = `${name}, ${time(duration)}`;
+  $('app').hidden = false;
+  $('wide').style.width = `${duration * PX}px`;
+  refresh();
+};
+
+$('sens').oninput = () => { keep(); refresh(); };
+$('add').onclick = add;
+$('undo').onclick = () => { if (confirm('Throw away the claps you added and deleted?')) { edits = { added: [], removed: [] }; keep(); refresh(); } };
+$('save').onclick = () => {
+  const loudest = Math.max(...found.map((c) => c.peak), 1);
+  const out = { file: name, duration: +duration.toFixed(1), claps: found.map((c) => ({ t: c.t, end: +c.end.toFixed(1), strength: +(c.peak / loudest).toFixed(2) })) };
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
+  link.download = name.replace(/\.\w+$/, '') + '.claps.json';
+  link.click();
+};
+$('scroll').onscroll = draw;
+$('wave').onclick = (e) => { $('player').currentTime = ($('scroll').scrollLeft + e.offsetX) / PX; draw(); };
+$('player').ontimeupdate = () => {
+  const view = $('scroll'), at = $('player').currentTime * PX;
+  if (!$('player').paused && (at < view.scrollLeft || at > view.scrollLeft + view.clientWidth * 0.9)) view.scrollLeft = at - 60;
+  draw();
+};
+onresize = () => ex && draw();
+onkeydown = (e) => {
+  if (!ex || e.ctrlKey || e.metaKey) return;
+  const now = $('player').currentTime, key = e.key.toLowerCase();
+  const current = [...found].reverse().find((c) => now >= c.t - 2.5 && now <= c.end);
+  if (key === 'a') add();
+  else if (key === 'd' && current) remove(current);
+  else if (key === 'n') { const c = found.find((c) => c.t > now + 2.5); if (c) play(c); }
+  else if (key === 'p') { const c = [...found].reverse().find((c) => c.t < now - 1); if (c) play(c); }
+  else if (key === ' ') $('player').paused ? $('player').play() : $('player').pause();
+  else return;
+  e.preventDefault();
+  document.activeElement.blur(); // or space would also press the last button
+};
+</script>
