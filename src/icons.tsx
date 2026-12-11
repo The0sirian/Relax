@@ -67,14 +67,6 @@ export function ScanIcon({ size }: { size: number }) {
   );
 }
 
-export function FocusIcon({ size }: { size: number }) {
-  return (
-    <IconCanvas size={size}>
-      <Flat d="M6 2 H18 V6 L13 12 L18 18 V22 H6 V18 L11 12 L6 6 Z" />
-    </IconCanvas>
-  );
-}
-
 export function AuroraIcon({ size }: { size: number }) {
   return (
     <IconCanvas size={size}>
@@ -91,16 +83,6 @@ export function UnloadIcon({ size }: { size: number }) {
       <Line d="M3 9 H14 a3 3 0 1 0 -3 -3" color={A} />
       <Line d="M3 13 H19 a3 3 0 1 1 -3 3" color={B} />
       <Line d="M3 17 H10" color={C} opacity={0.55} />
-    </IconCanvas>
-  );
-}
-
-export function RipplesIcon({ size }: { size: number }) {
-  return (
-    <IconCanvas size={size}>
-      <Line d={circle(12, 12, 10)} color={B} width={1.5} opacity={0.5} />
-      <Line d={circle(12, 12, 6.5)} color={A} width={1.8} opacity={0.65} />
-      <Circle cx={12} cy={12} r={2.6} color={C} opacity={0.8} blendMode="screen"><BlurMask blur={0.5} style="normal" /></Circle>
     </IconCanvas>
   );
 }

@@ -1,6 +1,6 @@
 import { PERSON } from '@/icons';
 import { Wrap } from '@/Wrap';
-import { BlurMask, Circle, Group, Path, Skia } from '@shopify/react-native-skia';
+import { BlurMask, Circle, Group, Path } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 // The pictures of the sub-apps when nothing has started. Each sub-app draws its own with these, and the start
@@ -85,40 +85,6 @@ export function AuroraArt({ t, fx, fy, width, height, flat }: {
     </Wrap>
   );
 }
-
-// ---- Focus: a ring that fills as the time goes (`fill` 0..1).
-export const focusRing = (width: number, height: number) => {
-  const r = width * 0.34, cx = width / 2, cy = height * 0.34;
-  return { cx, cy, path: Skia.PathBuilder.Make().addArc({ x: cx - r, y: cy - r, width: r * 2, height: r * 2 }, -90, 359.9).detach() };
-};
-
-export function FocusArt({ fill, color, width, height, flat }: { fill: SharedValue<number>; color: string; width: number; height: number; flat?: boolean }) {
-  const { path } = focusRing(width, height);
-  return (
-    <Wrap flat={flat} width={width} height={height}>
-      <Path path={path} color="#1c1c1e" style="stroke" strokeWidth={14} />
-      <Path path={path} color={color} style="stroke" strokeWidth={14} strokeCap="round" end={fill}>
-        <BlurMask blur={5} style="solid" />
-      </Path>
-    </Wrap>
-  );
-}
-
-// ---- Ripples: still dark water with a few faint rings from an old drop.
-export function RippleRings({ width, height }: { width: number; height: number }) {
-  return (
-    <>
-      {[0.1, 0.2, 0.31, 0.43].map((r, i) => (
-        <Circle key={r} cx={width / 2} cy={height * 0.45} r={width * r} color="#35c4f0" style="stroke" strokeWidth={2} opacity={0.22 - i * 0.04}>
-          <BlurMask blur={3} style="solid" />
-        </Circle>
-      ))}
-    </>
-  );
-}
-export const RipplesArt = ({ width, height, flat }: { width: number; height: number; flat?: boolean }) => (
-  <Wrap flat={flat} width={width} height={height}><RippleRings width={width} height={height} /></Wrap>
-);
 
 // ---- Unload: a few specks of light drifting up and away.
 function Mote({ t, i, width, height }: { t: SharedValue<number>; i: number; width: number; height: number }) {
