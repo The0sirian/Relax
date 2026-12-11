@@ -18,6 +18,8 @@ const TONGUES = [
   { x: 0, w: 0.2, h: 0.36, color: '#ffe3a0', speed: 3.7 },
 ];
 
+const EMBERS = 0.28;
+
 function Tongue({ t, burn, i, cx, base, size }: {
   t: SharedValue<number>; burn: SharedValue<number>; i: number; cx: number; base: number; size: number;
 }) {
@@ -47,12 +49,16 @@ export default function Hearth() {
   const [running, setRunning] = useState(false);
   const [{ minutes, rain }, change] = usePrefs('hearth', { minutes: 30, rain: false });
   const t = useClock();
-  const burn = useSharedValue(1);
+  const burn = useSharedValue(EMBERS);
   const lamps = useLamps(running);
   const left = useCountdown(running, minutes, () => setRunning(false));
 
   // the fire slowly burns down to embers
-  useEffect(() => { burn.set(withTiming(1 - 0.72 * (1 - left / (minutes * 60000)), { duration: 1000 })); }, [left, minutes, burn]);
+  // Not lit, it is only embers.
+  useEffect(() => {
+    const size = running ? 1 - (1 - EMBERS) * (1 - left / (minutes * 60000)) : EMBERS;
+    burn.set(withTiming(size, { duration: running ? 1000 : 3000 }));
+  }, [running, left, minutes, burn]);
 
   useEffect(() => {
     if (!running) return;

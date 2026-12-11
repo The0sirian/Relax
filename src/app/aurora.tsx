@@ -1,5 +1,5 @@
 import { BlurMask, Canvas, Circle, Path } from '@shopify/react-native-skia';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { type SharedValue, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -69,7 +69,16 @@ export default function Aurora() {
     return () => clearInterval(timer);
   }, [running, set, lampKey]);
 
+  // A finger that drew through the sky must not also count as a tap that starts or stops.
+  const from = useRef({ x: 0, y: 0 });
+  const drew = useRef(false);
+  const begin = (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+    from.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+    drew.current = false;
+    touch(e);
+  };
   const touch = (e: { nativeEvent: { pageX: number; pageY: number } }) => {
+    if (Math.hypot(e.nativeEvent.pageX - from.current.x, e.nativeEvent.pageY - from.current.y) > 12) drew.current = true;
     fx.set(withTiming(e.nativeEvent.pageX, { duration: 250 }));
     fy.set(withTiming(e.nativeEvent.pageY, { duration: 250 }));
   };
@@ -83,10 +92,10 @@ export default function Aurora() {
   );
 
   return (
-    <View style={{ flex: 1 }} onTouchStart={touch} onTouchMove={touch}
+    <View style={{ flex: 1 }} onTouchStart={begin} onTouchMove={touch}
       onTouchEnd={() => fy.set(withTiming(-400, { duration: 2500 }))}>
       <Screen title="Aurora" hint={running ? 'Draw through the lights' : 'Touch the sky to begin'} art={sky}
-        running={running} onToggle={() => setRunning((v) => !v)} lamps={lamps} />
+        running={running} onToggle={() => { if (!drew.current) setRunning((v) => !v); }} lamps={lamps} />
     </View>
   );
 }
