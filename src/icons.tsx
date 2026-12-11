@@ -133,9 +133,9 @@ function pines(spacing: number, phase: number, height: number, base: number) {
   return d;
 }
 const ROWS = [
-  { d: pines(4, 1, 6, 16.5), color: B, opacity: 0.45, speed: 1.2 },
-  { d: pines(6, 2, 8.5, 17.5), color: A, opacity: 0.55, speed: 2.6 },
-  { d: pines(8, 3, 11, 18.5), color: C, opacity: 0.6, speed: 4.6 },
+  { d: pines(4, 1, 8, 17), color: B, opacity: 0.45, speed: 1.2 },
+  { d: pines(6, 2, 11, 18), color: A, opacity: 0.55, speed: 2.6 },
+  { d: pines(8, 3, 14, 19), color: C, opacity: 0.6, speed: 4.6 },
 ];
 // A steam locomotive facing right. The parts that overlap are all drawn the same way round so they merge into one shape;
 // the wheels are separate, so they do not cut holes into it.
@@ -162,7 +162,7 @@ export function LocomotiveIcon({ size }: { size: number }) {
           <LinearGradient start={vec(0, 0)} end={vec(24, 0)} colors={['rgba(0,0,0,0)', '#000', '#000', 'rgba(0,0,0,0)']} positions={[0, 0.3, 0.7, 1]} />
         </Rect>
       </Group>
-      <Group>
+      <Group transform={[{ translateX: 12 * 0.25 }, { translateY: 20.6 * 0.25 }, { scale: 0.75 }]}>
         <Blur blur={0.3} />
         <Flat d={ENGINE} />
         <Flat d={`${circle(7, 17.6, 2)} ${circle(11.6, 17.6, 2)} ${circle(16, 18.4, 1.2)} ${circle(19.2, 18.4, 1.2)} M11.2 10.6 a1.2 1.2 0 0 1 2.4 0 Z`} />
