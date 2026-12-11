@@ -15,7 +15,7 @@ const AWAY_MS = 6500;
 const FONT = matchFont({ fontFamily: 'Helvetica', fontSize: 22 });
 
 type Star = { x: number; y: number; delay: number; life: number; rise: number; sway: number; r: number; tint: string };
-type Glyph = { ch: string; x: number; y: number; delay: number };
+type Glyph = { ch: string; x: number; y: number; delay: number; dir: number };
 
 // The text is drawn again letter by letter in the same place. Each letter fades away and, as it does, leaves stars
 // behind that drift up and out, slowly and softly.
@@ -28,7 +28,7 @@ const progress = (t: SharedValue<number>, delay: number, span: number) => {
 function Letter({ t, g, at }: { t: SharedValue<number>; g: Glyph; at: LayoutRectangle }) {
   const opacity = useDerivedValue(() => 1 - progress(t, g.delay, 0.12));
   const y = useDerivedValue(() => at.y + g.y - 5 * progress(t, g.delay, 0.12));
-  const x = useDerivedValue(() => at.x + g.x + 10 * progress(t, g.delay, 0.12));
+  const x = useDerivedValue(() => at.x + g.x + 10 * g.dir * progress(t, g.delay, 0.12));
   return <SkText x={x} y={y} text={g.ch} font={FONT} color="#f5f5f7" opacity={opacity} />;
 }
 
@@ -56,6 +56,8 @@ export default function Unload() {
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [stars, setStars] = useState<Star[]>([]);
 
+  const ready = phase === 'going' && !!where && glyphs.length > 0; // the letters are drawn: the input can step aside
+
   const release = () => {
     if (!text.trim()) return;
     Keyboard.dismiss();
@@ -81,7 +83,7 @@ export default function Unload() {
       [...text].forEach((ch, i) => {
         const w = (widths[i] ?? 0) * k;
         if (ch.trim()) {
-          letters.push({ ch, x, y: l.y + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()) });
+          letters.push({ ch, x, y: l.y + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()), dir: 2 * (x / wide) - 1 });
         }
         x += w;
       });
@@ -90,7 +92,7 @@ export default function Unload() {
     setGlyphs(letters);
     setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
       x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.06 * Math.random(),
-      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: Math.random() < 0.9 ? 60 + Math.random() * 360 : -(30 + Math.random() * 120), r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 260 * g.dir + (Math.random() - 0.5) * 520, // blown outwards, left as well as right r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
     }))));
   };
 
@@ -105,10 +107,10 @@ export default function Unload() {
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><UnloadArt t={clock} width={width} height={height} /></View>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="none" /></View>
-      {phase === 'write' && (
+      {phase !== 'gone' && (
         <View style={s.middle} pointerEvents="box-none">
           {/* the return key lets it go */}
-          <TextInput style={s.said} value={text} onChangeText={setText} multiline submitBehavior="submit" returnKeyType="done"
+          <TextInput style={[s.said, ready && { color: 'transparent' }]} editable={phase === 'write'} value={text} onChangeText={setText} multiline submitBehavior="submit" returnKeyType="done"
             onSubmitEditing={release} placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
             accessibilityLabel="Your worry" />
         </View>
