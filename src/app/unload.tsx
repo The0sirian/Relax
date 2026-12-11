@@ -179,7 +179,7 @@ const s = StyleSheet.create({
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   hint: { color: '#8e8e93', fontSize: 14, marginTop: 8, textAlign: 'center' },
   middle: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: 24 },
-  said: { color: '#f5f5f7', fontSize: 22, lineHeight: 30, textAlign: 'center', padding: 0, alignSelf: 'stretch' },
+  said: { color: '#f5f5f7', fontFamily: 'Helvetica', fontSize: 22, lineHeight: 30, textAlign: 'center', padding: 0, alignSelf: 'stretch' },
   btn: { marginTop: 22, paddingVertical: 13, paddingHorizontal: 34, borderRadius: 24, backgroundColor: '#1c1c1e' },
   btnText: { color: '#f5f5f7', fontSize: 16, fontWeight: '600' },
 });
