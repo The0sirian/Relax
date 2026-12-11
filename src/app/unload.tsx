@@ -29,8 +29,8 @@ const progress = (t: SharedValue<number>, delay: number, span: number) => {
   return Math.min(1, Math.max(0, (t.value - delay) / span));
 };
 
-function Letters({ t, shown, items, b, at }: { t: SharedValue<number>; shown: SharedValue<number>; items: Glyph[]; b: number; at: LayoutRectangle }) {
-  const opacity = useDerivedValue(() => (1 - progress(t, b * STEP, 0.12)) * shown.value);
+function Letters({ t, items, b, at }: { t: SharedValue<number>; items: Glyph[]; b: number; at: LayoutRectangle }) {
+  const opacity = useDerivedValue(() => 1 - progress(t, b * STEP, 0.12));
   const move = useDerivedValue(() => [{ translateY: -5 * progress(t, b * STEP, 0.12) }]);
   return (
     <Group opacity={opacity} transform={move}>
@@ -63,74 +63,86 @@ export default function Unload() {
   const [where, setWhere] = useState<LayoutRectangle | null>(null);
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [stars, setStars] = useState<Star[]>([]);
-  const shown = useSharedValue(0); // the drawn letters appear in the same moment the typed text steps aside
 
-  const [hidden, setHidden] = useState(false); // the typed text steps aside once the drawn letters are on screen
-
-  const release = () => {
-    if (!text.trim()) return;
-    Keyboard.dismiss();
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-    setWhere(null);
-    setGlyphs([]);
-    setHidden(false);
-    shown.set(0);
-    setStars([]);
-    fly.set(0);
-    setPhase('going');
-  };
-
-  // Stars are blown outwards from the middle, left as well as right.
-  // Place every letter where the centred text has it (positions relative to the text), and give each some stars.
-  const sow = (e: TextLayoutEvent) => {
+  // The text is always drawn by this screen itself (the real input only holds the caret), so that letting it go
+  // does not swap one drawing of the text for another.
+  const measure = (e: TextLayoutEvent) => {
     const lines = e.nativeEvent.lines;
+    if (!lines.length) { setGlyphs([]); return; }
     const left = Math.min(...lines.map((l) => l.x)), right = Math.max(...lines.map((l) => l.x + l.width));
     const mid = (left + right) / 2, half = Math.max(1, (right - left) / 2), wide = Math.max(1, right);
     const letters: Glyph[] = [];
     lines.forEach((l, li) => {
-      const text = l.text.replace(/\n$/, '');
-      const widths = FONT.getGlyphWidths(FONT.getGlyphIDs(text));
-      const sum = widths.reduce((a, b) => a + b, 0) || 1;
-      const k = l.width / sum; // the real font is not exactly this one: stretch to the real width of the line
-      // the line box is taller than the font, and the text sits in the middle of it
+      const line = l.text.replace(/\n$/, '');
+      const widths = FONT.getGlyphWidths(FONT.getGlyphIDs(line));
+      const sum = widths.reduce((a, c) => a + c, 0) || 1;
+      const k = l.width / sum; // stretch to the real width of the line
+      const baseline = l.y + (l.height - l.ascender - Math.abs(l.descender)) / 2 + l.ascender; // the text sits in the middle of the line box
       let x = l.x;
-      [...text].forEach((ch, i) => {
-        const w = (widths[i] ?? 0) * k;
+      [...line].forEach((ch, i) => {
         if (ch.trim()) {
-          letters.push({ ch, x, y: l.y + (l.height - l.ascender - Math.abs(l.descender)) / 2 + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()), dir: Math.max(-1, Math.min(1, (x - mid) / half)) });
+          letters.push({
+            ch, x, y: baseline, dir: Math.max(-1, Math.min(1, (x - mid) / half)),
+            delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()),
+          });
         }
-        x += w;
+        x += (widths[i] ?? 0) * k;
       });
     });
-    const each = Math.min(6, Math.max(2, Math.round(600 / Math.max(1, letters.length))));
     setGlyphs(letters);
-    setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
+  };
+
+  const release = () => {
+    if (!text.trim() || !glyphs.length) return;
+    Keyboard.dismiss();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+    // each letter leaves some stars behind, blown outwards from the middle, left as well as right
+    const each = Math.min(6, Math.max(2, Math.round(600 / glyphs.length)));
+    setStars(glyphs.flatMap((g) => Array.from({ length: each }, () => ({
       x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.06 * Math.random(),
       life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 300 * g.dir + (Math.random() - 0.5) * 360, look: Math.floor(Math.random() * LOOKS.length),
     }))));
+    fly.set(0);
+    setPhase('going');
   };
 
   useEffect(() => {
-    if (phase !== 'going' || !where || !stars.length) return;
-    // A new canvas needs a moment to draw its first frame; until then the typed text stays, so nothing blinks.
-    const go = setTimeout(() => { setHidden(true); shown.set(1); fly.set(withTiming(1, { duration: AWAY_MS })); }, 200);
-    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS + 200);
-    return () => { clearTimeout(go); clearTimeout(done); };
-  }, [phase, where, stars.length, fly, shown]);
+    if (phase !== 'going') return;
+    fly.set(withTiming(1, { duration: AWAY_MS }));
+    const done = setTimeout(() => { setText(''); setGlyphs([]); setStars([]); setPhase('gone'); }, AWAY_MS);
+    return () => clearTimeout(done);
+  }, [phase, fly]);
+
+  const writeMore = () => { fly.set(0); setPhase('write'); };
 
   return (
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><UnloadArt t={clock} width={width} height={height} /></View>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="none" /></View>
       {phase !== 'gone' && (
-        <View style={s.middle} pointerEvents="box-none">
-          {/* the return key lets it go */}
-          <TextInput style={[s.said, hidden && { color: 'transparent' }]} editable={phase === 'write'} value={text} onChangeText={setText} multiline submitBehavior="submit" returnKeyType="done"
-            onSubmitEditing={release} placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
-            accessibilityLabel="Your worry" />
-        </View>
+        <>
+          <View style={s.middle} pointerEvents="box-none">
+            {/* the return key lets it go; the input itself is see-through, only its caret shows */}
+            <TextInput style={[s.said, { color: 'transparent' }]} editable={phase === 'write'} value={text} onChangeText={setText}
+              multiline submitBehavior="submit" returnKeyType="done" onSubmitEditing={release} selectionColor={MINT}
+              placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark" accessibilityLabel="Your worry" />
+          </View>
+          {/* invisible: it only tells where the lines of the centred text are */}
+          <View style={s.middle} pointerEvents="none">
+            <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={measure}>{text}</Text>
+          </View>
+          <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+            {where && Array.from({ length: BUCKETS }, (_, b) => (
+              <Letters key={b} t={fly} b={b} at={where} items={glyphs.filter((g) => bucketOf(g.delay) === b)} />
+            ))}
+            {where && phase === 'going' && Array.from({ length: BUCKETS * LOOKS.length }, (_, k) => {
+              const b = Math.floor(k / LOOKS.length), look = k % LOOKS.length;
+              return <Dust key={k} t={fly} b={b} look={look} at={where} items={stars.filter((q) => bucketOf(q.delay) === b && q.look === look)} />;
+            })}
+          </Canvas>
+        </>
       )}
-      <View style={[s.body, { paddingTop: insets.top + 80 }]}>
+      <View style={[s.body, { paddingTop: insets.top + 80 }]} pointerEvents="box-none">
         {(phase === 'write' || phase === 'going') && (
           <>
             <Text style={s.title}>Unload</Text>
@@ -145,29 +157,12 @@ export default function Unload() {
         {phase === 'gone' && (
           <>
             <Text style={s.title}>It is gone.</Text>
-            <Pressable onPress={() => { setHidden(false); setPhase('write'); }} style={s.btn} accessibilityRole="button">
+            <Pressable onPress={writeMore} style={s.btn} accessibilityRole="button">
               <Text style={s.btnText}>Write more</Text>
             </Pressable>
           </>
         )}
       </View>
-      {phase === 'going' && (
-        <>
-          {/* invisible: it only tells where the lines of the centred text are */}
-          <View style={s.middle} pointerEvents="none">
-            <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={sow}>{text}</Text>
-          </View>
-          <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-            {where && Array.from({ length: BUCKETS }, (_, b) => (
-              <Letters key={b} t={fly} shown={shown} b={b} at={where} items={glyphs.filter((g) => bucketOf(g.delay) === b)} />
-            ))}
-            {where && Array.from({ length: BUCKETS * LOOKS.length }, (_, k) => {
-              const b = Math.floor(k / LOOKS.length), look = k % LOOKS.length;
-              return <Dust key={k} t={fly} b={b} look={look} at={where} items={stars.filter((q) => bucketOf(q.delay) === b && q.look === look)} />;
-            })}
-          </Canvas>
-        </>
-      )}
     </Pressable>
   );
 }
