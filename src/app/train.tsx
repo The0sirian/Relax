@@ -15,6 +15,7 @@ const SOUNDS = {
   steam: { rails: require('../../assets/sounds/steam.m4a'), whistle: require('../../assets/sounds/steamwhistle.m4a') },
 };
 export type Kind = keyof typeof SOUNDS;
+const WHOOSH = require('../../assets/sounds/whoosh.m4a');
 
 const NIGHT: Look = { bright: 1, rgb: [30, 40, 90], fade: 2 }; // the lamps are dark until a lamp post goes by
 const PASS: Look = { bright: 50, rgb: [255, 190, 110], fade: 0.8 };
@@ -59,7 +60,8 @@ export default function NightTrain() {
     let was = (pos.get() * POST_FACTOR) % POST_GAP;
     const watch = setInterval(() => {
       const now = (pos.get() * POST_FACTOR) % POST_GAP;
-      if (rooms.length && was < middle && now >= middle) {
+      if (was < middle && now >= middle) {
+        later(600, () => ping(WHOOSH, 0.5, 2)); // 0.6 s later the post is in the middle of the screen
         // the light comes from the right: the last lamp in the list (the rightmost) lights first
         [...rooms].reverse().forEach((id, i) => later(i * 700, () => { set(PASS, [id]); later(2600, () => set(NIGHT, [id])); }));
       }

@@ -8,10 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnloadArt } from '@/scenes';
 import { useClock } from '@/shell/hooks';
+import { ping, playInSilentMode } from '@/sound';
 import { MINT } from '@/shell/ui';
 import { TopBar } from '@/TopBar';
 
 const AWAY_MS = 6500;
+const RELEASE = require('../../assets/sounds/unload_release.m4a');
+const GONE = require('../../assets/sounds/unload_gone.m4a');
 const FONT = matchFont({ fontFamily: 'Helvetica', fontSize: 22 });
 
 type Star = { x: number; y: number; delay: number; life: number; rise: number; sway: number; look: number };
@@ -103,13 +106,14 @@ export default function Unload() {
       life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 300 * g.dir + (Math.random() - 0.5) * 360, look: Math.floor(Math.random() * LOOKS.length),
     }))));
     fly.set(0);
+    playInSilentMode().then(() => ping(RELEASE, 0.8, 1));
     setPhase('going');
   };
 
   useEffect(() => {
     if (phase !== 'going') return;
     fly.set(withTiming(1, { duration: AWAY_MS }));
-    const done = setTimeout(() => { setText(''); setGlyphs([]); setStars([]); setPhase('gone'); }, AWAY_MS);
+    const done = setTimeout(() => { setText(''); setGlyphs([]); setStars([]); setPhase('gone'); ping(GONE, 0.7, 1); }, AWAY_MS);
     return () => clearTimeout(done);
   }, [phase, fly]);
 

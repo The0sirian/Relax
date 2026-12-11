@@ -6,3 +6,4 @@ train.m4a, whistle.m4a, steam.m4a, steamsteamwhistle.m4a, aurora.m4a: made for t
 chime.wav: made for this app, scripts/make-chime.mjs.
 
 scan/*.m4a - spoken body parts, generated with Kokoro-82M (Apache 2.0), voices af_heart + af_nicole blended 70/30.
+whoosh.m4a, unload_release.m4a, unload_gone.m4a: made for this app (synthesised).
