@@ -1,0 +1,156 @@
+import { BlurMask, Canvas, Circle, Group, Path, rect, rrect } from '@shopify/react-native-skia';
+import type { ReactNode } from 'react';
+import { useDerivedValue } from 'react-native-reanimated';
+
+import { PATCHES } from './Bolt';
+import { useClock } from './shell/hooks';
+
+// The icons of the start screen, on a 24 x 24 grid, all in mint. A one-piece icon is filled with soft patches of
+// colour like the bolt; an icon of several layers blends them like the flower does.
+const A = '#1fe0b0';
+const B = '#00c8e8';
+const C = '#b4f7da';
+
+function IconCanvas({ size, children }: { size: number; children: ReactNode }) {
+  return (
+    <Canvas style={{ width: size, height: size }} pointerEvents="none">
+      <Group transform={[{ scale: size / 24 }]}>{children}</Group>
+    </Canvas>
+  );
+}
+
+// One piece: a soft glow behind it, and patches of colour inside the outline.
+function Flat({ d }: { d: string }) {
+  return (
+    <>
+      <Path path={d} color="#4ff0cc" opacity={0.3}><BlurMask blur={1.6} style="normal" /></Path>
+      <Group clip={d}>
+        <Path path={d} color="#35c4c0" />
+        {PATCHES.map((p, i) => (
+          <Circle key={i} cx={p.x * 24} cy={p.y * 24} r={p.r * 24} color={p.color}><BlurMask blur={3.5} style="normal" /></Circle>
+        ))}
+      </Group>
+    </>
+  );
+}
+
+// One layer of several: a stroke that adds to the ones under it.
+function Line({ d, color, width = 1.8, opacity = 0.65 }: { d: string; color: string; width?: number; opacity?: number }) {
+  return (
+    <Path path={d} color={color} style="stroke" strokeWidth={width} strokeCap="round" opacity={opacity} blendMode="screen">
+      <BlurMask blur={0.35} style="normal" />
+    </Path>
+  );
+}
+const circle = (x: number, y: number, r: number) => `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
+
+export function ScanIcon({ size }: { size: number }) {
+  return (
+    <IconCanvas size={size}>
+      <Flat d={`${circle(12, 4.2, 2.6)} M8 8.5 h8 q1.5 0 1.7 1.6 l0.8 5.4 h-2.3 l-0.7 -4 v10.5 h-2.5 v-6.5 h-1 v6.5 H8.5 V12 l-0.7 4 H5.5 l0.8 -5.4 Q6.5 8.5 8 8.5 Z`} />
+    </IconCanvas>
+  );
+}
+
+export function FocusIcon({ size }: { size: number }) {
+  return (
+    <IconCanvas size={size}>
+      <Flat d="M6 2 H18 V6 L13 12 L18 18 V22 H6 V18 L11 12 L6 6 Z" />
+    </IconCanvas>
+  );
+}
+
+export function TidesIcon({ size }: { size: number }) {
+  return (
+    <IconCanvas size={size}>
+      <Line d="M1 8 Q4.5 4.5 8 8 T15 8 T22 8" color={A} />
+      <Line d="M3 12.5 Q6.5 9 10 12.5 T17 12.5 T24 12.5" color={B} />
+      <Line d="M0 17 Q3.5 13.5 7 17 T14 17 T21 17" color={C} opacity={0.5} />
+    </IconCanvas>
+  );
+}
+
+export function AuroraIcon({ size }: { size: number }) {
+  return (
+    <IconCanvas size={size}>
+      <Line d="M3 19 C7 5 11 21 15 8 S20 6 21 4" color={A} width={3.4} opacity={0.55} />
+      <Line d="M6 21 C10 8 13 22 17 11 S21 9 22 8" color={B} width={3} opacity={0.5} />
+      <Line d="M2 14 C6 4 9 16 13 6 S17 5 18 3" color={C} width={2.2} opacity={0.45} />
+    </IconCanvas>
+  );
+}
+
+export function UnloadIcon({ size }: { size: number }) {
+  return (
+    <IconCanvas size={size}>
+      <Line d="M3 9 H14 a3 3 0 1 0 -3 -3" color={A} />
+      <Line d="M3 13 H19 a3 3 0 1 1 -3 3" color={B} />
+      <Line d="M3 17 H10" color={C} opacity={0.55} />
+    </IconCanvas>
+  );
+}
+
+export function RipplesIcon({ size }: { size: number }) {
+  return (
+    <IconCanvas size={size}>
+      <Line d={circle(12, 12, 10)} color={B} width={1.5} opacity={0.5} />
+      <Line d={circle(12, 12, 6.5)} color={A} width={1.8} opacity={0.65} />
+      <Circle cx={12} cy={12} r={2.6} color={C} opacity={0.8} blendMode="screen"><BlurMask blur={0.5} style="normal" /></Circle>
+    </IconCanvas>
+  );
+}
+
+// A flame of three layers, with a glow that crackles.
+export function HearthIcon({ size }: { size: number }) {
+  const t = useClock();
+  const glow = useDerivedValue(() => 0.28 + 0.14 * Math.sin(t.value * 9) * Math.sin(t.value * 3.3 + 1) + 0.06 * Math.sin(t.value * 17));
+  const flame = 'M12 2 C14 6 19 9 19 15 A7 7 0 0 1 5 15 C5 11 8 9 9 6 C10 8 11 8.5 12 2 Z';
+  const layer = (scale: number, color: string, opacity: number) => (
+    <Group transform={[{ translateY: 22 * (1 - scale) }, { translateX: 12 * (1 - scale) }, { scale }]}>
+      <Path path={flame} color={color} opacity={opacity} blendMode="screen"><BlurMask blur={0.5} style="normal" /></Path>
+    </Group>
+  );
+  return (
+    <IconCanvas size={size}>
+      <Circle cx={12} cy={15} r={9} color={A} opacity={glow}><BlurMask blur={3.5} style="normal" /></Circle>
+      {layer(1, A, 0.55)}
+      {layer(0.78, B, 0.55)}
+      {layer(0.5, C, 0.7)}
+    </IconCanvas>
+  );
+}
+
+// Rows of pines in the background, each in its own layer and moving left, and a train seen from the side in front.
+function pines(spacing: number, height: number, base: number) {
+  let d = '';
+  for (let x = spacing / 2; x < 48 + spacing; x += spacing) {
+    d += `M ${x - height * 0.3} ${base} L ${x} ${base - height} L ${x + height * 0.3} ${base} Z `;
+  }
+  return d;
+}
+const ROWS = [
+  { d: pines(4.4, 6, 16.5), color: B, opacity: 0.4, speed: 1.2 },
+  { d: pines(5.6, 8.5, 17.5), color: A, opacity: 0.5, speed: 2.6 },
+  { d: pines(7, 11, 18.5), color: C, opacity: 0.55, speed: 4.6 },
+];
+const TRAIN = 'M2 12.8 Q2 11.6 3.2 11.6 H6 V9.8 H8.4 V11.6 H20.8 Q22 11.6 22 12.8 V18 H2 Z '
+  + `${circle(5.2, 19, 1.4)} ${circle(9.4, 19, 1.4)} ${circle(14.8, 19, 1.4)} ${circle(18.8, 19, 1.4)}`;
+
+function Row({ d, color, opacity, speed, t }: (typeof ROWS)[number] & { t: ReturnType<typeof useClock> }) {
+  const slide = useDerivedValue(() => [{ translateX: -((t.value * speed) % 24) }]);
+  return <Group transform={slide}><Path path={d} color={color} opacity={opacity} blendMode="screen" /></Group>;
+}
+
+export function TrainIcon({ size }: { size: number }) {
+  const t = useClock();
+  return (
+    <IconCanvas size={size}>
+      <Group clip={rrect(rect(1, 3, 22, 18), 4, 4)}>
+        {ROWS.map((r, i) => <Row key={i} {...r} t={t} />)}
+      </Group>
+      <Flat d={TRAIN} />
+      {[8.2, 12.4, 16.6].map((x) => <Path key={x} path={`M ${x} 13 h2.4 v2.6 h-2.4 Z`} color="#e4fffa" opacity={0.75} />)}
+      <Path path="M1 20.6 H23" color={C} style="stroke" strokeWidth={0.5} opacity={0.5} />
+    </IconCanvas>
+  );
+}

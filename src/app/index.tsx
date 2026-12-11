@@ -1,5 +1,4 @@
 import { router, useFocusEffect } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -12,6 +11,7 @@ import { FLOWER } from '@/flower/styles';
 import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
 import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
+import { AuroraIcon, FocusIcon, HearthIcon, RipplesIcon, ScanIcon, TidesIcon, TrainIcon, UnloadIcon } from '@/icons';
 import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
 
@@ -21,16 +21,16 @@ type Morph = { app: App; box: Rect; icon: Rect };
 type Rect = { x: number; y: number; w: number; h: number };
 
 const NAMES: Record<App, string> = { breathe: 'Breathe', thunderspace: 'Thunderspace' };
-// All of them open with a fade. The icons of the newer ones do not move yet.
-const OTHERS: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; icon: SFSymbol; color: string }[] = [
-  { path: '/hearth', name: 'Hearth', icon: 'flame.fill', color: '#ff9a3d' },
-  { path: '/train', name: 'Night Train', icon: 'tram.fill', color: '#7fb2ff' },
-  { path: '/scan', name: 'Body Scan', icon: 'figure.stand', color: '#7fe9cf' },
-  { path: '/tides', name: 'Tides', icon: 'water.waves', color: '#4fb3ff' },
-  { path: '/aurora', name: 'Aurora', icon: 'sparkles', color: '#b58cff' },
-  { path: '/unload', name: 'Unload', icon: 'wind', color: '#bfe9ff' },
-  { path: '/focus', name: 'Focus', icon: 'timer', color: '#7fe9cf' },
-  { path: '/ripples', name: 'Ripples', icon: 'dot.radiowaves.left.and.right', color: '#35c4f0' },
+// All of them open with a fade. Most icons of the newer ones stand still for now; the fire crackles and the trees go by.
+const OTHERS: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; Icon: (p: { size: number }) => React.ReactNode; scale?: number }[] = [
+  { path: '/hearth', name: 'Hearth', Icon: HearthIcon, scale: 0.8 },
+  { path: '/train', name: 'Night Train', Icon: TrainIcon },
+  { path: '/scan', name: 'Body Scan', Icon: ScanIcon },
+  { path: '/tides', name: 'Tides', Icon: TidesIcon },
+  { path: '/aurora', name: 'Aurora', Icon: AuroraIcon },
+  { path: '/unload', name: 'Unload', Icon: UnloadIcon },
+  { path: '/focus', name: 'Focus', Icon: FocusIcon },
+  { path: '/ripples', name: 'Ripples', Icon: RipplesIcon },
 ];
 
 const FADE_MS = 350;
@@ -157,7 +157,7 @@ export default function Home() {
           {OTHERS.map((app) => (
             <Pressable key={app.path} onPress={() => { if (!busy.current) router.push(app.path); }} style={[s.box, { width: side, height: side }]}
               accessibilityRole="button" accessibilityLabel={app.name}>
-              <SymbolView name={app.icon} size={size} tintColor={app.color} />
+              <app.Icon size={size * (app.scale ?? 1)} />
               <Text style={s.name}>{app.name}</Text>
             </Pressable>
           ))}

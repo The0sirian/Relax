@@ -10,7 +10,7 @@ import {
 const POINTS = [[14, 1], [4, 14], [11, 14], [9, 23], [20, 9], [13, 9]];
 
 // Uneven patches of colour at fixed spots (in shares of the bolt's box), so the fill flows without a direction.
-const PATCHES = [
+export const PATCHES = [
   { color: '#b4f7da', x: 0.7, y: 0.14, r: 0.17 },
   { color: '#2790b0', x: 0.38, y: 0.34, r: 0.24 },
   { color: '#5fe3a8', x: 0.78, y: 0.44, r: 0.22 },
