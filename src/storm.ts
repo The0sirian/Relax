@@ -26,3 +26,6 @@ export function burst(volume: number, random: () => number = Math.random): Pulse
   const count = 1 + Math.round(random() * (volume > 0.75 ? 2 : 1));
   return Array.from({ length: count }, () => ({ on: 120, off: 220 + Math.round(random() * 90) }));
 }
+
+// Accelerometer reading in g; lying still it measures 1. Only a real shake gets this far from it.
+export const isShake = (a: { x: number; y: number; z: number }) => Math.abs(Math.hypot(a.x, a.y, a.z) - 1) > 0.7;

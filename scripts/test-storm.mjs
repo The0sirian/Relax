@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { burst, lightLag, timing } from '../src/storm.ts';
+import { burst, isShake, lightLag, timing } from '../src/storm.ts';
 
 for (const hit of [800, 1350, 1200]) {
   for (const volume of [0.5, 0.75, 1]) {
@@ -16,4 +16,7 @@ for (const p of burst(1, () => 0)) assert.ok(p.on + p.off >= 333, 'at most three
 assert.equal(lightLag(2000, 0), 2000);
 assert.equal(lightLag(2000, 0.5), 2500);
 assert.equal(lightLag(10, -2), 0); // never before the strike was planned
+assert.ok(!isShake({ x: 0, y: 0, z: -1 }), 'lying still');
+assert.ok(!isShake({ x: 0.3, y: 0.2, z: -1.1 }), 'gentle handling');
+assert.ok(isShake({ x: 1.6, y: 0.4, z: -1 }), 'a shake');
 console.log('storm ok');

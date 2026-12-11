@@ -1,19 +1,20 @@
 import Slider from '@react-native-community/slider';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { Accelerometer } from 'expo-sensors';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AirPlayButton, speakerDelayMs } from '@/airplay';
 import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
-import { OFTEN, burst, lightLag, timing } from '@/storm';
+import { OFTEN, burst, isShake, lightLag, timing } from '@/storm';
 import { TopBar } from '@/TopBar';
 
 const MINT = '#24dfb2';
@@ -101,6 +102,24 @@ export default function Thunderspace() {
     };
   }, [playing, rain, clap1, clap2, clap3, white]);
 
+  // While it plays, the controls fade to almost nothing. A real shake brings them back for a while.
+  const dim = useSharedValue(1);
+  const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
+  const [woke, setWoke] = useState(0); // when the controls were last asked for; 0 = not since starting
+  const wake = () => setWoke(Date.now());
+  useEffect(() => {
+    const fade = withTiming(0.1, { duration: 2000 });
+    if (!playing) dim.set(withTiming(1, { duration: 300 }));
+    else if (!woke) dim.set(fade);
+    else dim.set(withSequence(withTiming(1, { duration: 300 }), withDelay(6000, fade)));
+  }, [playing, woke, dim]);
+  useEffect(() => {
+    if (!playing) return;
+    Accelerometer.setUpdateInterval(100);
+    const sensor = Accelerometer.addListener((a) => { if (isShake(a)) setWoke(Date.now()); });
+    return () => sensor.remove();
+  }, [playing]);
+
   // The screen can only flash while it is on.
   useEffect(() => {
     if (!(playing && set.screen)) return;
@@ -109,6 +128,7 @@ export default function Thunderspace() {
   }, [playing, set.screen]);
 
   const change = (patch: Partial<HaSettings>) => {
+    if (playing) wake(); // do not fade while the controls are in use
     const next = { ...set, ...patch };
     setSet(next);
     saveHa(next);
@@ -133,10 +153,10 @@ export default function Thunderspace() {
     <View style={s.screen}>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={goHome} /></View>
       {/* the bolt and the line under it are drawn by the start screen underneath */}
-      <Pressable onPress={() => setPlaying((p) => !p)} accessibilityRole="button"
+      <Pressable onPress={() => { setWoke(0); setPlaying((p) => !p); }} accessibilityRole="button"
         style={{ position: 'absolute', top: height * 0.395 - bolt / 2, left: (width - bolt) / 2, width: bolt, height: bolt }}
         accessibilityLabel={playing ? 'Stop rain and thunder' : 'Start rain and thunder'} />
-      <View style={[s.panel, { bottom: insets.bottom + 20 }]}>
+      <Animated.View style={[s.panel, { bottom: insets.bottom + 20 }, dimStyle]}>
         <Text style={s.value}>Thunder: {OFTEN[set.often].name}</Text>
         <Slider style={s.slider} minimumValue={0} maximumValue={OFTEN.length - 1} step={1} value={set.often}
           minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
@@ -146,7 +166,7 @@ export default function Thunderspace() {
             <Text style={[s.value, { marginTop: 10 }]}>Light delay: auto {set.trim < 0 ? '' : '+'}{set.trim.toFixed(1)} s</Text>
             <Slider style={s.slider} minimumValue={-2} maximumValue={3} step={0.1} value={set.trim}
               minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
-              onSlidingComplete={(v) => change({ trim: Math.round(v * 10) / 10 })} />
+              onValueChange={(v) => { const trim = Math.round(v * 10) / 10; if (trim !== set.trim) change({ trim }); }} />
           </>
         )}
         <View style={s.buttons}>
@@ -156,11 +176,11 @@ export default function Thunderspace() {
           {round(set.screen, 'iphone', 'Flash the phone screen', () => change({ screen: !set.screen }))}
           {AirPlayButton && (
             <View style={s.round} accessibilityLabel="Choose speakers">
-              <AirPlayButton style={{ width: 40, height: 40 }} />
+              <AirPlayButton style={{ width: 56, height: 56 }} />
             </View>
           )}
         </View>
-      </View>
+      </Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.white, whiteStyle]} />
     </View>
   );
