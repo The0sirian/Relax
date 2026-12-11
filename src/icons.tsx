@@ -75,16 +75,6 @@ export function FocusIcon({ size }: { size: number }) {
   );
 }
 
-export function TidesIcon({ size }: { size: number }) {
-  return (
-    <IconCanvas size={size}>
-      <Line d="M1 8 Q4.5 4.5 8 8 T15 8 T22 8" color={A} />
-      <Line d="M3 12.5 Q6.5 9 10 12.5 T17 12.5 T24 12.5" color={B} />
-      <Line d="M0 17 Q3.5 13.5 7 17 T14 17 T21 17" color={C} opacity={0.5} />
-    </IconCanvas>
-  );
-}
-
 export function AuroraIcon({ size }: { size: number }) {
   return (
     <IconCanvas size={size}>

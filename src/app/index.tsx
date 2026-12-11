@@ -11,7 +11,7 @@ import { FLOWER } from '@/flower/styles';
 import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
 import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
-import { AuroraIcon, FocusIcon, HearthIcon, RipplesIcon, ScanIcon, TidesIcon, TrainIcon, UnloadIcon } from '@/icons';
+import { AuroraIcon, FocusIcon, HearthIcon, RipplesIcon, ScanIcon, TrainIcon, UnloadIcon } from '@/icons';
 import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
 
@@ -22,11 +22,10 @@ type Rect = { x: number; y: number; w: number; h: number };
 
 const NAMES: Record<App, string> = { breathe: 'Breathe', thunderspace: 'Thunderspace' };
 // All of them open with a fade. Most icons of the newer ones stand still for now; the fire crackles and the trees go by.
-const OTHERS: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; Icon: (p: { size: number }) => React.ReactNode; scale?: number }[] = [
+const OTHERS: { path: '/hearth' | '/train' | '/scan' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; Icon: (p: { size: number }) => React.ReactNode; scale?: number }[] = [
   { path: '/hearth', name: 'Hearth', Icon: HearthIcon, scale: 0.8 },
   { path: '/train', name: 'Night Train', Icon: TrainIcon },
   { path: '/scan', name: 'Body Scan', Icon: ScanIcon },
-  { path: '/tides', name: 'Tides', Icon: TidesIcon },
   { path: '/aurora', name: 'Aurora', Icon: AuroraIcon },
   { path: '/unload', name: 'Unload', Icon: UnloadIcon },
   { path: '/focus', name: 'Focus', Icon: FocusIcon },
