@@ -73,6 +73,9 @@ export default function SettingsScreen() {
       <Pressable onPress={() => router.push('/styles')} style={s.link} accessibilityRole="button">
         <Text style={s.btnText}>Animation style</Text>
       </Pressable>
+      <Pressable onPress={() => router.push('/lights')} style={[s.link, { marginTop: 8 }]} accessibilityRole="button">
+        <Text style={s.btnText}>Home Assistant lights</Text>
+      </Pressable>
     </ScrollView>
   );
 }

@@ -1,10 +1,16 @@
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
+import { flash, pickLights } from '@/haCore';
 import { TopBar } from '@/TopBar';
+
+// How far into each recording the clap actually hits (measured), so the lights flash with the sound.
+const HITS_MS = [800, 1350, 1200];
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -21,6 +27,20 @@ export default function Thunderspace() {
   const clap2 = useAudioPlayer(require('../../assets/sounds/thunder2.mp3'));
   const clap3 = useAudioPlayer(require('../../assets/sounds/thunder3.mp3'));
 
+  const [ha, setHa] = useState<HaSettings>(NO_HA);
+  const haRef = useRef(ha); // read at strike time, so toggling lights does not restart the rain
+  useEffect(() => { haRef.current = ha; }, [ha]);
+  useFocusEffect(useCallback(() => { loadHa().then(setHa); }, []));
+  const linked = !!(ha.url && ha.token && ha.lights.length);
+
+  // Not set up yet: the button opens the setup. Otherwise it switches the flashing on and off.
+  const toggleFlashes = () => {
+    if (!linked) return router.push('/lights');
+    const next = { ...ha, flashes: !ha.flashes };
+    setHa(next);
+    saveHa(next);
+  };
+
   useEffect(() => {
     if (!playing) return;
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
@@ -28,16 +48,25 @@ export default function Thunderspace() {
     rain.play();
     const claps = [clap1, clap2, clap3];
     let timer: ReturnType<typeof setTimeout>;
+    let light: ReturnType<typeof setTimeout>;
     const strike = () => {
-      const clap = claps[Math.floor(Math.random() * claps.length)];
-      Object.assign(clap, { volume: between(0.5, 1) }); // near and far
+      const n = Math.floor(Math.random() * claps.length);
+      const clap = claps[n];
+      const volume = between(0.5, 1); // near and far
+      Object.assign(clap, { volume });
       clap.seekTo(0);
       clap.play();
+      light = setTimeout(() => {
+        const now = haRef.current;
+        // a light that cannot be reached must not disturb the rain
+        if (now.flashes && now.url && now.token) flash(now, pickLights(now.lights, volume)).catch(() => {});
+      }, HITS_MS[n]);
       timer = setTimeout(strike, between(10000, 35000));
     };
     timer = setTimeout(strike, between(3000, 8000));
     return () => {
       clearTimeout(timer);
+      clearTimeout(light);
       try {
         [rain, ...claps].forEach((p) => p.pause());
       } catch {
@@ -62,6 +91,11 @@ export default function Thunderspace() {
         <Text style={s.title}>Thunderspace</Text>
         <Text style={s.note}>Touch the bolt to {playing ? 'stop' : 'start'}</Text>
       </View>
+      <Pressable onPress={toggleFlashes} style={[s.flash, { bottom: insets.bottom + 32 }, linked && ha.flashes && s.flashOn]}
+        accessibilityRole="button" accessibilityLabel="Lightning flashes" accessibilityState={{ selected: linked && ha.flashes }}>
+        <SymbolView name={linked && ha.flashes ? 'bolt.fill' : 'bolt.slash'} size={24}
+          tintColor={linked && ha.flashes ? '#000' : '#8e8e93'} />
+      </Pressable>
     </View>
   );
 }
@@ -72,4 +106,6 @@ const s = StyleSheet.create({
   center: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 8 },
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   note: { color: '#8e8e93', fontSize: 14 },
+  flash: { position: 'absolute', alignSelf: 'center', width: 56, height: 56, borderRadius: 28, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
+  flashOn: { backgroundColor: '#24dfb2' },
 });
