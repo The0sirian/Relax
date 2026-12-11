@@ -204,11 +204,11 @@ export default function Home() {
         <Animated.View style={[StyleSheet.absoluteFill, veiled]} pointerEvents="none">
           <Animated.View pointerEvents="none" style={[s.abs, s.sheet, sheet]}>
             <Animated.View style={[s.abs, { width, height }, fixed]}>
-              <TileGlow size={{ w: width, h: height }} />
               {(morph.app === 'hearth' || morph.app === 'train') && (
                 <Animated.View style={[s.abs, { left: 0, top: 0, width, height }, scene]}>{art(morph.app)}</Animated.View>
               )}
-              <Animated.View style={[s.line, { top: isScene(morph.app) ? morph.icon.y + morph.icon.h - 30 : morph.icon.y + morph.icon.h + 8 }, leaving]}>
+              {/* the name stays centred on the tile it belongs to, not on the screen */}
+              <Animated.View style={[s.line, { left: morph.box.x, right: width - morph.box.x - morph.box.w, top: isScene(morph.app) ? morph.icon.y + morph.icon.h - 30 : morph.icon.y + morph.icon.h + 8 }, leaving]}>
                 <Text style={[s.name, isScene(morph.app) && s.overlay]}>{NAMES[morph.app]}</Text>
               </Animated.View>
               {isScene(morph.app) ? null : morph.app === 'breathe' ? (
