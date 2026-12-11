@@ -69,6 +69,7 @@ export default function Unload() {
     setPhase('going');
   };
 
+  // Stars are blown outwards from the middle, left as well as right.
   // Place every letter where the centred text has it (positions relative to the text), and give each some stars.
   const sow = (e: TextLayoutEvent) => {
     const lines = e.nativeEvent.lines;
@@ -92,7 +93,7 @@ export default function Unload() {
     setGlyphs(letters);
     setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
       x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.06 * Math.random(),
-      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 260 * g.dir + (Math.random() - 0.5) * 520, // blown outwards, left as well as right r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 260 * g.dir + (Math.random() - 0.5) * 520, r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
     }))));
   };
 
