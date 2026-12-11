@@ -1,13 +1,16 @@
-import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
-import { type SharedValue, useDerivedValue, type useSharedValue } from 'react-native-reanimated';
+import { type SharedValue, makeMutable, useDerivedValue, type useSharedValue } from 'react-native-reanimated';
+
+// How far the scenery has moved. Shared, so the start screen and the Night Train screen continue where the other stopped.
+export const trainPos = makeMutable(0);
 
 // Three rows of pine trees at different distances; far ones are lighter and slow, near ones black and fast.
 // The middle row reaches up to the middle of the screen.
 export const LAYERS = [
-  { base: 0.68, min: 0.12, max: 0.2, count: 30, color: '#18294f', speed: 0.2 },
+  { base: 0.63, min: 0.12, max: 0.2, count: 30, color: '#18294f', speed: 0.2 },
   { base: 0.8, min: 0.2, max: 0.3, count: 16, color: '#0c1833', speed: 0.45 },
-  { base: 0.97, min: 0.22, max: 0.38, count: 9, color: '#02040a', speed: 1 },
+  { base: 0.92, min: 0.22, max: 0.38, count: 9, color: '#02040a', speed: 1 },
 ];
 
 // One row as a path, three screens wide: the same pattern every `w`, so it can scroll round without a seam.
@@ -65,8 +68,8 @@ function Station({ station, width, height }: { station: SharedValue<number>; wid
 }
 
 // The night outside the train, full screen: stars, moon, three rows of trees, and the station when it stands in one.
-export function TrainArt({ t, speed, pos, station, width, height }: {
-  t: SharedValue<number>; speed: SharedValue<number>; pos: SharedValue<number>; station: SharedValue<number>;
+export function TrainArt({ t, speed, pos, station, blur, width, height }: {
+  t: SharedValue<number>; speed: SharedValue<number>; pos: SharedValue<number>; station: SharedValue<number>; blur: SharedValue<number>;
   width: number; height: number;
 }) {
   const paths = useMemo(() => LAYERS.map((l, i) => row(l, width, height, 7 + i * 13)), [width, height]);
@@ -89,6 +92,7 @@ export function TrainArt({ t, speed, pos, station, width, height }: {
         <BlurMask blur={7} style="solid" />
       </Circle>
       <Group transform={sway}>
+        <Blur blur={blur} />
         {LAYERS.map((l, i) => <Row key={i} d={paths[i]} color={l.color} factor={l.speed} pos={pos} w={width} />)}
         <Station station={station} width={width} height={height} />
       </Group>

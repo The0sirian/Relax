@@ -3,14 +3,14 @@ import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
-  Easing, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
+  Easing, useFrameCallback, interpolate, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
 import { EMBERS, HearthArt } from '@/HearthArt';
 import { useClock } from '@/shell/hooks';
-import { TrainArt } from '@/TrainArt';
+import { TrainArt, trainPos } from '@/TrainArt';
 import { FLOWER } from '@/flower/styles';
 import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
@@ -39,6 +39,8 @@ const isScene = (app: App) => {
   return app === 'hearth' || app === 'train';
 };
 const NAMES: Record<App, string> = { breathe: 'Breathe', thunderspace: 'Thunderspace', hearth: 'Hearth', train: 'Night Train' };
+const IDLE_SPEED = 0.6;
+const IDLE_BLUR = 14;
 const OPEN_MS = 700;
 const EASE = Easing.inOut(Easing.sin);
 const rectOf = (v: Box | null) =>
@@ -62,6 +64,10 @@ export default function Home() {
   const clock = useClock();
   const embers = useSharedValue(EMBERS);
   const still = useSharedValue(0);
+  // The train on its tile is a blurred, slowly moving view. Opening the sub-app stops it and clears the blur.
+  const trainSpeed = useSharedValue(IDLE_SPEED);
+  const trainBlur = useSharedValue(IDLE_BLUR);
+  useFrameCallback((f) => { trainPos.set(trainPos.get() + trainSpeed.get() * 320 * (f.timeSincePreviousFrame ?? 16) / 1000); });
 
   const breatheIdle = useCallback(() => {
     progress.set(withSequence(withTiming(0.7, { duration: 600, easing: EASE }),
@@ -74,9 +80,11 @@ export default function Home() {
     loadSettings().then((v) => setFlower(v.flower));
     if (!morphRef.current) return;
     m.set(withTiming(0, { duration: OPEN_MS, easing: EASE }));
+    trainSpeed.set(withTiming(IDLE_SPEED, { duration: OPEN_MS * 2 }));
+    trainBlur.set(withTiming(IDLE_BLUR, { duration: OPEN_MS }));
     const t = setTimeout(() => { veil.set(0); morphRef.current = null; setMorph(null); busy.current = false; breatheIdle(); }, OPEN_MS);
     return () => clearTimeout(t);
-  }, [m, veil, breatheIdle]));
+  }, [m, veil, breatheIdle, trainSpeed, trainBlur]));
 
   const open = async (app: App) => {
     if (busy.current) return;
@@ -89,6 +97,8 @@ export default function Home() {
     veil.set(1);
     progress.set(withTiming(0.7, { duration: OPEN_MS, easing: EASE })); // where Breathe starts
     m.set(withTiming(1, { duration: OPEN_MS, easing: EASE }));
+    trainSpeed.set(withTiming(0, { duration: OPEN_MS, easing: Easing.out(Easing.quad) }));
+    trainBlur.set(withTiming(0, { duration: OPEN_MS }));
     setTimeout(() => router.push(`/${app}`), OPEN_MS);
   };
 
@@ -98,7 +108,7 @@ export default function Home() {
   const bolt = size * 0.65;
   // Where a scene sits on its screen, and how small it is in its tile: scaled about its middle, with `at` moved to the tile centre.
   const SCENE = {
-    hearth: { at: { x: width / 2, y: height * 0.52 - width * 0.62 * 0.35 }, k0: (side * 0.6) / (width * 0.62 * 1.2) },
+    hearth: { at: { x: width / 2, y: height * 0.52 - width * 0.62 * 0.35 }, k0: side / (width * 0.62 * 1.2) },
     train: { at: { x: width / 2, y: height * 0.7 }, k0: side / 360 },
   };
   // Where each sub-app draws its icon.
@@ -156,7 +166,7 @@ export default function Home() {
 
   const art = (app: 'hearth' | 'train') => app === 'hearth'
     ? <HearthArt t={clock} burn={embers} width={width} height={height} />
-    : <TrainArt t={clock} speed={still} pos={still} station={still} width={width} height={height} />;
+    : <TrainArt t={clock} speed={trainSpeed} pos={trainPos} station={still} blur={trainBlur} width={width} height={height} />;
   // a small copy of the scene, moved and scaled so the interesting part fills the tile
   const mini = (app: 'hearth' | 'train') => {
     const { at, k0 } = SCENE[app];

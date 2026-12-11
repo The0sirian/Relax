@@ -3,7 +3,7 @@ import { useWindowDimensions } from 'react-native';
 import { Easing, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import type { Look } from '@/haCore';
-import { TrainArt } from '@/TrainArt';
+import { TrainArt, trainPos } from '@/TrainArt';
 import { useClock, useCountdown, useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
 import { Pills, Round, Screen } from '@/shell/ui';
@@ -33,7 +33,8 @@ export default function NightTrain() {
   const sound = SOUNDS[kind];
   const t = useClock();
   const speed = useSharedValue(0); // 0 standing, 1 full speed
-  const pos = useSharedValue(0);
+  const pos = trainPos;
+  const sharp = useSharedValue(0); // no blur
   const station = useSharedValue(0); // 0..1: the platform is there
   const lamps = useLamps(running, 'train');
   const left = useCountdown(running, minutes, () => setRunning(false));
@@ -109,7 +110,7 @@ export default function NightTrain() {
     return () => { next.current = undefined; timers.forEach((id) => { clearTimeout(id); clearInterval(id); }); };
   }, [running, set, lampKey, speed, station, sound]);
 
-  const art = <TrainArt t={t} speed={speed} pos={pos} station={station} width={width} height={height} />;
+  const art = <TrainArt t={t} speed={speed} pos={pos} station={station} blur={sharp} width={width} height={height} />;
 
   const hint = !running ? 'Touch the night to leave'
     : phase === 'brake' ? 'Arriving at the station'
