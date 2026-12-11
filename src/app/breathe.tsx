@@ -134,8 +134,7 @@ export default function Home() {
       } else {
         setLabel('Well done');
         setLeft('');
-        player.seekTo(0);
-        player.play();
+        player.seekTo(0).then(() => player.play(), () => {});
         backRef.current = setTimeout(finish, 3200);
       }
     }, LEAD_MS);

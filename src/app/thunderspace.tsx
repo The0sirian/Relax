@@ -47,6 +47,7 @@ export default function Thunderspace() {
     rain.play();
     live.set(withTiming(1, { duration: 600 }));
     const claps = [clap1, clap2, clap3];
+    let stopped = false;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (ms: number, fn: () => void) => {
       const t = setTimeout(() => { timers.delete(t); fn(); }, ms);
@@ -59,9 +60,9 @@ export default function Thunderspace() {
       const when = timing(volume, HITS_MS[n]);
       const pulses = burst(volume);
       later(when.sound, () => {
-        Object.assign(claps[n], { volume });
-        claps[n].seekTo(0);
-        claps[n].play();
+        Object.assign(claps[n], { volume: 0.4 + 0.6 * volume }); // far ones must still be heard over the rain
+        // A finished clip sits at its end: play only once it has rewound, or nothing is heard.
+        claps[n].seekTo(0).then(() => { if (!stopped) claps[n].play(); }, () => {});
       });
       later(when.flash - 300, () => {
         const now = setRef.current;
@@ -82,6 +83,7 @@ export default function Thunderspace() {
     later(between(2000, 5000), thunder);
 
     return () => {
+      stopped = true;
       timers.forEach(clearTimeout);
       live.set(withTiming(0, { duration: 600 }));
       strike.set(0);
