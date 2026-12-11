@@ -8,6 +8,9 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Bolt } from '@/Bolt';
+import { EMBERS, HearthArt } from '@/HearthArt';
+import { useClock } from '@/shell/hooks';
+import { TrainArt } from '@/TrainArt';
 import { FLOWER } from '@/flower/styles';
 import { live, progress, twist } from '@/art';
 import { loadSettings, onSettings } from '@/settings';
@@ -15,15 +18,13 @@ import { DEFAULTS, type FlowerStyle, flowerName } from '@/settingsCore';
 import { TileGlow } from '@/TileGlow';
 import { TopBar } from '@/TopBar';
 
-type App = 'breathe' | 'thunderspace';
+type App = 'breathe' | 'thunderspace' | 'hearth' | 'train';
 type Box = ComponentRef<typeof View>;
 type Morph = { app: App; box: Rect; icon: Rect };
 type Rect = { x: number; y: number; w: number; h: number };
 
-// The newer sub-apps simply fade in.
-const MORE: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; icon: SFSymbol }[] = [
-  { path: '/hearth', name: 'Hearth', icon: 'flame.fill' },
-  { path: '/train', name: 'Night Train', icon: 'tram.fill' },
+// The other sub-apps simply fade in.
+const MORE: { path: '/scan' | '/tides' | '/aurora' | '/unload' | '/focus' | '/ripples'; name: string; icon: SFSymbol }[] = [
   { path: '/scan', name: 'Body Scan', icon: 'figure.stand' },
   { path: '/tides', name: 'Tides', icon: 'water.waves' },
   { path: '/aurora', name: 'Aurora', icon: 'sparkles' },
@@ -32,6 +33,9 @@ const MORE: { path: '/hearth' | '/train' | '/scan' | '/tides' | '/aurora' | '/un
   { path: '/ripples', name: 'Ripples', icon: 'dot.radiowaves.left.and.right' },
 ];
 
+// Hearth and Night Train grow a view of their own scene, not an icon.
+const isScene = (app: App) => app === 'hearth' || app === 'train';
+const NAMES: Record<App, string> = { breathe: 'Breathe', thunderspace: 'Thunderspace', hearth: 'Hearth', train: 'Night Train' };
 const OPEN_MS = 700;
 const EASE = Easing.inOut(Easing.sin);
 const rectOf = (v: Box | null) =>
@@ -48,10 +52,13 @@ export default function Home() {
   const busy = useRef(false);
   const m = useSharedValue(0); // 0 tile, 1 full screen
   const veil = useSharedValue(0); // the growing box stays invisible until its drawing is ready
-  const [spots, setSpots] = useState<Partial<Record<App, Rect>>>({});
   useEffect(() => onSettings((v) => setFlower(v.flower)), []);
-  const boxes = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null) };
-  const icons = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null) };
+  const boxes = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null), hearth: useRef<Box>(null), train: useRef<Box>(null) };
+  const icons = { breathe: useRef<Box>(null), thunderspace: useRef<Box>(null), hearth: useRef<Box>(null), train: useRef<Box>(null) };
+  // the scenes of Hearth (embers) and Night Train (standing still), the same ones the sub-apps draw
+  const clock = useClock();
+  const embers = useSharedValue(EMBERS);
+  const still = useSharedValue(0);
 
   const breatheIdle = useCallback(() => {
     progress.set(withSequence(withTiming(0.7, { duration: 600, easing: EASE }),
@@ -83,8 +90,14 @@ export default function Home() {
   };
 
   const Comp = FLOWER[flower];
-  const size = Math.min(height * 0.12, (width - 54) * 0.3);
+  const side = Math.floor((width - 40 - 28) / 3); // every tile is a square
+  const size = side * 0.5;
   const bolt = size * 0.65;
+  // Where a scene sits on its screen, and how small it is in its tile: scaled about its middle, with `at` moved to the tile centre.
+  const SCENE = {
+    hearth: { at: { x: width / 2, y: height * 0.52 - width * 0.62 * 0.35 }, k0: (side * 0.6) / (width * 0.62 * 1.2) },
+    train: { at: { x: width / 2, y: height * 0.7 }, k0: 0.3 },
+  };
   // Where each sub-app draws its icon.
   // The bolt fills its box more than the flower does, so 70% looks about the same size.
   const flowerSize = Math.min(width * 0.92, height * 0.44);
@@ -98,7 +111,7 @@ export default function Home() {
       top: interpolate(m.value, [0, 1], [box.y, 0]),
       width: interpolate(m.value, [0, 1], [box.w, width]),
       height: interpolate(m.value, [0, 1], [box.h, height]),
-      borderRadius: interpolate(m.value, [0, 1], [28, 0]),
+      borderRadius: interpolate(m.value, [0, 1], [22, 0]),
       backgroundColor: interpolateColor(m.value, [0, 1], ['#0c0c0e', '#000000']),
       borderColor: interpolateColor(m.value, [0, 1], ['#1c1c1e', '#000000']),
     };
@@ -116,9 +129,9 @@ export default function Home() {
   const stopLine = useAnimatedStyle(() => ({ opacity: live.value }));
   const homeIcon = useAnimatedStyle(() => ({ opacity: m.value }));
   const flying = useAnimatedStyle(() => {
-    if (!morph) return {};
+    if (!morph || isScene(morph.app)) return {};
     const { icon, app } = morph;
-    const end = target[app];
+    const end = target[app as 'breathe' | 'thunderspace'];
     return {
       left: interpolate(m.value, [0, 1], [icon.x + icon.w / 2, width / 2]) - end / 2,
       top: interpolate(m.value, [0, 1], [icon.y + icon.h / 2, height * 0.395]) - end / 2,
@@ -127,42 +140,58 @@ export default function Home() {
       transform: [{ scale: interpolate(m.value, [0, 1], [icon.w / end, 1]) }],
     };
   });
+  const scene = useAnimatedStyle(() => {
+    if (!morph || !isScene(morph.app)) return {};
+    const { at, k0 } = SCENE[morph.app as 'hearth' | 'train'];
+    const k = interpolate(m.value, [0, 1], [k0, 1]);
+    const qx = interpolate(m.value, [0, 1], [morph.icon.x + morph.icon.w / 2, at.x]);
+    const qy = interpolate(m.value, [0, 1], [morph.icon.y + morph.icon.h / 2, at.y]);
+    return { transform: [{ translateX: qx - width / 2 - k * (at.x - width / 2) }, { translateY: qy - height / 2 - k * (at.y - height / 2) }, { scale: k }] };
+  });
   const rest = useAnimatedStyle(() => ({ opacity: 1 - m.value }));
   const veiled = useAnimatedStyle(() => ({ opacity: veil.value }));
 
+  const art = (app: 'hearth' | 'train') => app === 'hearth'
+    ? <HearthArt t={clock} burn={embers} width={width} height={height} />
+    : <TrainArt t={clock} speed={still} pos={still} station={still} steam={false} width={width} height={height} />;
+  // a small copy of the scene, moved and scaled so the interesting part fills the tile
+  const mini = (app: 'hearth' | 'train') => {
+    const { at, k0 } = SCENE[app];
+    return (
+      <View pointerEvents="none" style={[s.abs, {
+        left: (side - 2 - width) / 2, top: (side - 2 - height) / 2, width, height,
+        transform: [{ translateX: -k0 * (at.x - width / 2) }, { translateY: -k0 * (at.y - height / 2) }, { scale: k0 }],
+      }]}>{art(app)}</View>
+    );
+  };
   const tile = (app: App, name: string, icon: React.ReactNode) => (
-    <Pressable onPress={() => open(app)} style={s.wrap} accessibilityRole="button" accessibilityLabel={name}>
-      <View ref={boxes[app]} style={s.box} collapsable={false}
-        onLayout={() => rectOf(boxes[app].current).then((r) => setSpots((v) => ({ ...v, [app]: r })))}>
-        {spots[app] && (
-          <View style={[s.abs, { left: -spots[app].x - 1, top: -spots[app].y - 1 }]}>
-            <TileGlow size={{ w: width, h: height }} />
-          </View>
-        )}
-        <View ref={icons[app]} collapsable={false} pointerEvents="none">
+    <Pressable onPress={() => open(app)} style={{ width: side, height: side }} accessibilityRole="button" accessibilityLabel={name}>
+      <View ref={boxes[app]} style={[s.box, { flex: 1 }]} collapsable={false}>
+        <View ref={icons[app]} collapsable={false} pointerEvents="none" style={isScene(app) ? StyleSheet.absoluteFill : undefined}>
           {icon}
         </View>
-        <Text style={s.name}>{name}</Text>
+        <Text style={[s.name, isScene(app) && s.overlay]}>{name}</Text>
       </View>
     </Pressable>
   );
 
   return (
     <View style={s.screen}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none"><TileGlow size={{ w: width, h: height }} /></View>
       <Animated.View style={[s.content, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }, rest]}>
         <View style={s.barSpace} />
-        <View style={s.big}>
+        <View style={s.grid}>
           {tile('breathe', 'Breathe',
             <View style={{ width: size, height: size }}><Comp key={flower} progress={progress} twist={twist} size={size} /></View>)}
           {tile('thunderspace', 'Thunderspace',
             <View style={{ width: bolt, height: size, justifyContent: 'center' }}><Bolt size={bolt} /></View>)}
-        </View>
-        <View style={s.grid}>
+          {tile('hearth', 'Hearth', mini('hearth'))}
+          {tile('train', 'Night Train', mini('train'))}
           {MORE.map((app) => (
-            <Pressable key={app.path} onPress={() => { if (!busy.current) router.push(app.path); }} style={s.small}
+            <Pressable key={app.path} onPress={() => { if (!busy.current) router.push(app.path); }} style={[s.box, { width: side, height: side }]}
               accessibilityRole="button" accessibilityLabel={app.name}>
-              <SymbolView name={app.icon} size={30} tintColor="#7fe9cf" />
-              <Text style={s.smallName}>{app.name}</Text>
+              <SymbolView name={app.icon} size={28} tintColor="#7fe9cf" />
+              <Text style={s.name}>{app.name}</Text>
             </Pressable>
           ))}
         </View>
@@ -173,10 +202,13 @@ export default function Home() {
           <Animated.View pointerEvents="none" style={[s.abs, s.sheet, sheet]}>
             <Animated.View style={[s.abs, { width, height }, fixed]}>
               <TileGlow size={{ w: width, h: height }} />
-              <Animated.View style={[s.line, { top: morph.icon.y + morph.icon.h + 12 }, leaving]}>
-                <Text style={s.name}>{morph.app === 'breathe' ? 'Breathe' : 'Thunderspace'}</Text>
+              {(morph.app === 'hearth' || morph.app === 'train') && (
+                <Animated.View style={[s.abs, { left: 0, top: 0, width, height }, scene]}>{art(morph.app)}</Animated.View>
+              )}
+              <Animated.View style={[s.line, { top: isScene(morph.app) ? morph.icon.y + morph.icon.h - 30 : morph.icon.y + morph.icon.h + 8 }, leaving]}>
+                <Text style={[s.name, isScene(morph.app) && s.overlay]}>{NAMES[morph.app]}</Text>
               </Animated.View>
-              {morph.app === 'breathe' ? (
+              {isScene(morph.app) ? null : morph.app === 'breathe' ? (
                 <Animated.View style={[s.line, { top: height * 0.395 + target.breathe / 2 + 4 }, hintLine]}>
                   <Text style={s.hint}>Touch {flowerName(flower)} to start</Text>
                 </Animated.View>
@@ -193,11 +225,13 @@ export default function Home() {
               )}
             </Animated.View>
           </Animated.View>
-          <Animated.View pointerEvents="none" style={[s.abs, flying]}>
-            {morph.app === 'breathe'
-              ? <Comp progress={progress} twist={twist} size={target.breathe} />
-              : <Bolt size={target.thunderspace} />}
-          </Animated.View>
+          {!isScene(morph.app) && (
+            <Animated.View pointerEvents="none" style={[s.abs, flying]}>
+              {morph.app === 'breathe'
+                ? <Comp progress={progress} twist={twist} size={target.breathe} />
+                : <Bolt size={target.thunderspace} />}
+            </Animated.View>
+          )}
         </Animated.View>
       )}
       {/* Last, so the bar stays on top of the growing box. */}
@@ -211,13 +245,10 @@ export default function Home() {
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   content: { flex: 1, paddingHorizontal: 20, gap: 14 },
-  wrap: { flex: 1 },
-  big: { flex: 1.4, flexDirection: 'row', gap: 14 },
-  grid: { flex: 3, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'stretch', gap: 14 },
-  small: { flexGrow: 1, flexBasis: '47%', borderRadius: 22, backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  smallName: { color: '#f5f5f7', fontSize: 16, fontWeight: '600' },
-  box: { flex: 1, borderRadius: 28, backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 12, overflow: 'hidden' },
-  name: { color: '#f5f5f7', fontSize: 19, fontWeight: '600' },
+  grid: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'center', gap: 14 },
+  box: { borderRadius: 22, backgroundColor: 'rgba(12,12,14,0.6)', borderWidth: 1, borderColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center', gap: 8, overflow: 'hidden' },
+  name: { color: '#f5f5f7', fontSize: 14, fontWeight: '600' },
+  overlay: { position: 'absolute', bottom: 8, textShadowColor: '#000', textShadowRadius: 6 },
   abs: { position: 'absolute' },
   sheet: { overflow: 'hidden', borderWidth: 1 },
   line: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
