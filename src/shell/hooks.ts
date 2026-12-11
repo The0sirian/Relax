@@ -5,7 +5,7 @@ import { useAnimatedStyle, useFrameCallback, useSharedValue, withDelay, withSequ
 
 import { type HaSettings, loadHa } from '@/ha';
 import { type Look, ambient } from '@/haCore';
-import { type Lamps, loadLamps } from '@/lampPrefs';
+import { type Lamps, loadLamps, saveLamps } from '@/lampPrefs';
 import { isShake } from '@/storm';
 
 
@@ -58,7 +58,8 @@ export function useLamps(running: boolean, app: string) {
     return () => { session.current = null; now.stop(); };
   }, [key]);
   const set = useCallback((look: Look, lamps?: string[]) => session.current?.set(look, lamps), []);
-  return { app, linked, on: linked && on, ids: key ? picks : [], set };
+  const toggle = () => { const next = { ...mine, on: !on }; setMine(next); saveLamps(app, next); };
+  return { app, linked, on: linked && on, toggle, ids: key ? picks : [], set };
 }
 
 // Time left of a session of `minutes`, counted from the clock, so a sleeping phone does not slow it down.

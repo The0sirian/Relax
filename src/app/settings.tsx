@@ -1,6 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,8 @@ const MINT = '#24dfb2';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  // from the start screen: notifications and Home Assistant; from Breathe: its taps and animation
+  const breathe = useLocalSearchParams<{ app?: string }>().app === 'breathe';
   const [st, setSt] = useState<Settings>(DEFAULTS);
   useEffect(() => { loadSettings().then(setSt); }, []);
   const [blocked, setBlocked] = useState(false);
@@ -34,11 +36,12 @@ export default function SettingsScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }}>
       <View style={s.bar}>
-        <Text style={s.title}>Settings</Text>
+        <Text style={s.title}>{breathe ? 'Breathe' : 'Settings'}</Text>
         <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
           <Text style={s.done}>Done</Text>
         </Pressable>
       </View>
+      {breathe && <>
       <Text style={s.h}>TAP STRENGTH</Text>
       <View style={s.row}>
         {STRENGTHS.map((v) => (
@@ -48,6 +51,11 @@ export default function SettingsScreen() {
         ))}
       </View>
       <Text style={s.note}>How hard each haptic tap feels during a session. Tap a choice to feel it.</Text>
+      <Pressable onPress={() => router.push('/styles')} style={s.link} accessibilityRole="button">
+        <Text style={s.btnText}>Animation style</Text>
+      </Pressable>
+      </>}
+      {!breathe && <>
       <View style={s.switchRow}>
         <Text style={s.switchText}>Notifications</Text>
         <Switch value={st.notify} onValueChange={(notify) => remind({ notify })} trackColor={{ true: MINT }} />
@@ -70,12 +78,10 @@ export default function SettingsScreen() {
         </>
       )}
       {blocked && <Text style={s.note}>Allow notifications for this app in the iPhone Settings.</Text>}
-      <Pressable onPress={() => router.push('/styles')} style={s.link} accessibilityRole="button">
-        <Text style={s.btnText}>Animation style</Text>
-      </Pressable>
-      <Pressable onPress={() => router.push('/lights')} style={[s.link, { marginTop: 8 }]} accessibilityRole="button">
+      <Pressable onPress={() => router.push('/lights')} style={s.link} accessibilityRole="button">
         <Text style={s.btnText}>Home Assistant</Text>
       </Pressable>
+      </>}
     </ScrollView>
   );
 }

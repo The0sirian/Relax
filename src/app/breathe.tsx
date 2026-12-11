@@ -196,7 +196,7 @@ export default function Home() {
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'none' : 'box-none'} style={[s.top, { top: insets.top }, idleStyle]}>
-        <TopBar onHome={goHome} />
+        <TopBar onHome={goHome} app="breathe" />
       </Animated.View>
 
       <Animated.View pointerEvents={running ? 'auto' : 'none'}

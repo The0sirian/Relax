@@ -211,7 +211,7 @@ export default function Thunderspace() {
 
   return (
     <View style={s.screen}>
-      <View style={[s.top, { top: insets.top }]}><TopBar onHome={goHome} /></View>
+      <View style={[s.top, { top: insets.top }]}><TopBar onHome={goHome} app="storm" title="Thunderspace" /></View>
       {/* the bolt and the line under it are drawn by the start screen underneath */}
       <Pressable onPress={() => { setWoke(0); setPlaying((p) => !p); }} accessibilityRole="button"
         style={{ position: 'absolute', top: height * 0.395 - bolt / 2, left: (width - bolt) / 2, width: bolt, height: bolt }}

@@ -27,12 +27,21 @@ export function Pills<V extends string | number>({ options, value, onPick }: {
   );
 }
 
-export function Round({ icon, label, on, onPress }: { icon: SFSymbol; label: string; on: boolean; onPress: () => void }) {
+export function Round({ icon, label, on, onPress, onLongPress }: { icon: SFSymbol; label: string; on: boolean; onPress: () => void; onLongPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} style={[s.round, on && s.on]} accessibilityRole="button" accessibilityLabel={label}
+    <Pressable onPress={onPress} onLongPress={onLongPress} style={[s.round, on && s.on]} accessibilityRole="button" accessibilityLabel={label}
       accessibilityState={{ selected: on }}>
       <SymbolView name={icon} size={24} tintColor={on ? '#000' : '#8e8e93'} />
     </Pressable>
+  );
+}
+
+// Tap switches the room lights of this sub-app on or off, a long press opens which lamps it uses.
+export function LampButton({ lamps, title }: { lamps: ReturnType<typeof useLamps>; title: string }) {
+  const choose = () => router.push({ pathname: '/lights', params: { app: lamps.app, title } });
+  return (
+    <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights. Hold to choose the lamps" on={lamps.on}
+      onPress={lamps.linked ? lamps.toggle : choose} onLongPress={choose} />
   );
 }
 
@@ -54,16 +63,13 @@ export function Screen({ title, hint, art, running, onToggle, lamps, controls, b
       <View style={StyleSheet.absoluteFill} pointerEvents="none">{art}</View>
       <Pressable style={s.touch} onPress={onToggle} accessibilityRole="button"
         accessibilityLabel={running ? `Stop ${title}` : `Start ${title}`} />
-      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} /></View>
+      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app={lamps?.app} title={title} /></View>
       <Animated.View style={[s.panel, { bottom: insets.bottom + 20 }, style]}>
         <Text style={s.title}>{title}</Text>
         <Text style={s.hint}>{hint}</Text>
         {controls}
         <View style={s.buttons}>
-          {lamps && (
-            <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights" on={lamps.on}
-              onPress={() => router.push({ pathname: '/lights', params: { app: lamps.app, title } })} />
-          )}
+          {lamps && <LampButton lamps={lamps} title={title} />}
           {buttons}
         </View>
       </Animated.View>

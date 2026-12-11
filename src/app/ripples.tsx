@@ -7,7 +7,7 @@ import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLamps } from '@/shell/hooks';
-import { Round } from '@/shell/ui';
+import { LampButton } from '@/shell/ui';
 import { ping, playInSilentMode } from '@/sound';
 import { TopBar } from '@/TopBar';
 
@@ -77,11 +77,10 @@ export default function Ripples() {
           {drops.map((d) => <Ring key={d.id} x={d.x} y={d.y} color={NOTES[d.note].color} />)}
         </Canvas>
       </View>
-      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} /></View>
+      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="ripples" title="Ripples" /></View>
       <View style={[s.bottom, { bottom: insets.bottom + 20 }]} pointerEvents="box-none">
         {!drops.length && <Text style={s.hint}>Touch the water</Text>}
-        <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights" on={lamps.on}
-          onPress={() => router.push({ pathname: '/lights', params: { app: lamps.app, title: 'Ripples' } })} />
+        <LampButton lamps={lamps} title="Ripples" />
       </View>
     </View>
   );

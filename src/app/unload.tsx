@@ -77,7 +77,7 @@ export default function Unload() {
 
   return (
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
-      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} /></View>
+      <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="none" /></View>
       <View style={[s.body, { paddingTop: insets.top + 80 }]}>
         {(phase === 'write' || phase === 'going') && (
           <>
