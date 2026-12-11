@@ -50,7 +50,8 @@ const circle = (x: number, y: number, r: number) => `M ${x - r} ${y} a ${r} ${r}
 // The figure, with a soft band of light that scans slowly from head to toe and back.
 export function ScanIcon({ size }: { size: number }) {
   const t = useClock();
-  const d = `${circle(12, 4.2, 2.6)} M8 8.5 h8 q1.5 0 1.7 1.6 l0.8 5.4 h-2.3 l-0.7 -4 v10.5 h-2.5 v-6.5 h-1 v6.5 H8.5 V12 l-0.7 4 H5.5 l0.8 -5.4 Q6.5 8.5 8 8.5 Z`;
+  // a person standing, arms a little away from the body
+  const d = `${circle(12, 3.1, 2.1)} M12 5.2 L13 5.2 L13.1 6.6 C15 6.9 16.4 7 17.4 7.7 C18.6 8.6 18.9 10 19.3 12 C19.7 14 20.3 15.8 20.9 17.6 L19.5 18 C18.9 16.2 18.4 14.4 17.7 12.8 C17.5 14.2 17.2 15.4 17 16.4 C17 17.6 16.6 18.6 16.3 19.6 C16 21 15.9 22.2 15.8 23.2 L16.2 23.9 L13.7 23.9 L13.5 23.2 C13.4 21 13.2 19 12.6 17.2 L12 16.8 Z M12 5.2 L11 5.2 L10.9 6.6 C9 6.9 7.6 7 6.6 7.7 C5.4 8.6 5.1 10 4.7 12 C4.3 14 3.7 15.8 3.1 17.6 L4.5 18 C5.1 16.2 5.6 14.4 6.3 12.8 C6.5 14.2 6.8 15.4 7 16.4 C7 17.6 7.4 18.6 7.7 19.6 C8 21 8.1 22.2 8.2 23.2 L7.8 23.9 L10.3 23.9 L10.5 23.2 C10.6 21 10.8 19 11.4 17.2 L12 16.8 Z`;
   const y = useDerivedValue(() => 12 + 11 * Math.sin(t.value * 1.2));
   const band = useDerivedValue(() => [{ translateY: y.value }]);
   return (
