@@ -1,6 +1,6 @@
 // Pure Home Assistant calls: no app imports, so they can be tested with a fake fetch.
 export type Ha = { url: string; token: string };
-export type Light = { id: string; name: string };
+export type Light = { id: string; name: string; room: string };
 type Send = typeof fetch;
 
 const SCENE = 'relax_flash';
@@ -37,14 +37,26 @@ async function call(ha: Ha, path: string, body: object | undefined, send: Send) 
   }
 }
 
-export async function getLights(ha: Ha, send: Send = fetch): Promise<Light[]> {
-  const states = (await call(ha, 'states', undefined, send)) as { entity_id: string; attributes?: { friendly_name?: string } }[];
-  return states
-    .filter((s) => s.entity_id.startsWith('light.'))
-    .map((s) => ({ id: s.entity_id, name: s.attributes?.friendly_name ?? s.entity_id }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
+// Rooms (areas) are only available through a template; it answers [[entity, room], ...].
+const ROOMS = "{% set ns = namespace(o=[]) %}{% for a in areas() %}{% for e in area_entities(a) if e.startswith('light.') %}"
+  + "{% set ns.o = ns.o + [[e, area_name(a)]] %}{% endfor %}{% endfor %}{{ ns.o | tojson }}";
+export const NO_ROOM = 'No room';
+// Attributes that mark a group of lights. Groups are left out: restoring one would give all its lamps one colour.
+const GROUP = ['entity_id', 'group_entities', 'lights', 'is_hue_group'];
 
+export async function getLights(ha: Ha, send: Send = fetch): Promise<Light[]> {
+  const states = (await call(ha, 'states', undefined, send)) as { entity_id: string; attributes?: Record<string, unknown> }[];
+  // templates need an admin token; without one the lights are still listed, just not by room
+  const rooms = new Map<string, string>(await call(ha, 'template', { template: ROOMS }, send).catch(() => []));
+  return states
+    .filter((s) => s.entity_id.startsWith('light.') && !GROUP.some((g) => s.attributes?.[g]))
+    .map((s) => ({
+      id: s.entity_id,
+      name: typeof s.attributes?.friendly_name === 'string' ? s.attributes.friendly_name : s.entity_id,
+      room: rooms.get(s.entity_id) ?? NO_ROOM,
+    }))
+    .sort((a, b) => a.room.localeCompare(b.room) || a.name.localeCompare(b.name));
+}
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 let busy = false;
 

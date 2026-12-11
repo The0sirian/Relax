@@ -17,15 +17,21 @@ const fake = (log, fail) => async (url, init) => {
   log.push(url.replace('http://h/api/', ''));
   assert.equal(init.headers.Authorization, 'Bearer t');
   const ok = !(fail && url.endsWith(fail));
-  return { ok, status: ok ? 200 : 500, json: async () => [
+  return { ok, status: ok ? 200 : 500, json: async () => url.endsWith('template') ? [['light.b', 'Bedroom']] : [
     { entity_id: 'light.b', attributes: { friendly_name: 'Bed' } },
     { entity_id: 'switch.x' },
+    { entity_id: 'light.all', attributes: { entity_id: ['light.a'] } },
     { entity_id: 'light.a' },
   ] };
 };
 
-assert.deepEqual(await getLights(ha, fake([])), [{ id: 'light.b', name: 'Bed' }, { id: 'light.a', name: 'light.a' }]);
-
+// groups are hidden, rooms come from the template
+assert.deepEqual(await getLights(ha, fake([])), [
+  { id: 'light.b', name: 'Bed', room: 'Bedroom' },
+  { id: 'light.a', name: 'light.a', room: 'No room' },
+]);
+// no rights for templates: still all lights
+assert.equal((await getLights(ha, fake([], 'template'))).length, 2);
 let log = [];
 await flash(ha, ['light.a'], fake(log), 0);
 assert.deepEqual(log, ['services/scene/create', 'services/light/turn_on', 'services/scene/turn_on']);
