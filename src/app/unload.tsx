@@ -13,20 +13,21 @@ import { useClock } from '@/shell/hooks';
 import { MINT } from '@/shell/ui';
 import { TopBar } from '@/TopBar';
 
-const AWAY_MS = 4000;
+const AWAY_MS = 6500;
 const BREATHS = 3;
 
-type Star = { x: number; y: number; delay: number; rise: number; sway: number; r: number; mint: boolean };
+type Star = { x: number; y: number; delay: number; rise: number; sway: number; r: number; tint: string };
 
-// One star, born where a letter of the text was, then drifting up and out.
+// One star, born where a letter of the text was, then drifting up and out, slowly and softly.
+const TINTS = ['#e4f6ff', '#bfe9ff', MINT, '#d9c7ff', '#ffffff'];
 function Spark({ t, star, at }: { t: SharedValue<number>; star: Star; at: LayoutRectangle }) {
   const p = useDerivedValue(() => Math.min(1, Math.max(0, (t.value - star.delay) / (1 - star.delay))));
-  const x = useDerivedValue(() => at.x + star.x + star.sway * Math.sin(p.value * 4));
-  const y = useDerivedValue(() => at.y + star.y - star.rise * p.value * p.value);
-  const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 12) * (1 - p.value) * (0.7 + 0.3 * Math.sin(p.value * 40 + star.x))));
+  const x = useDerivedValue(() => at.x + star.x + star.sway * p.value + 8 * Math.sin(p.value * 5 + star.y));
+  const y = useDerivedValue(() => at.y + star.y - star.rise * Math.pow(p.value, 1.4));
+  const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 6) * (1 - p.value) * (0.6 + 0.4 * Math.sin(p.value * 14 + star.x))));
   return (
-    <Circle cx={x} cy={y} r={star.r} color={star.mint ? MINT : '#e4f6ff'} opacity={opacity}>
-      <BlurMask blur={2} style="solid" />
+    <Circle cx={x} cy={y} r={star.r} color={star.tint} opacity={opacity}>
+      <BlurMask blur={star.r * 1.5} style="normal" />
     </Circle>
   );
 }
@@ -40,7 +41,6 @@ export default function Unload() {
   const [breath, setBreath] = useState('');
   const clock = useClock();
   const fly = useSharedValue(0);
-  const box = useSharedValue(1); // the box behind the text fades away when it is let go
   const [where, setWhere] = useState<LayoutRectangle | null>(null);
   const [stars, setStars] = useState<Star[]>([]);
   const ring = useSharedValue(0.4);
@@ -52,7 +52,6 @@ export default function Unload() {
     setWhere(null);
     setStars([]);
     fly.set(0);
-    box.set(withTiming(0, { duration: 700 }));
     setPhase('going');
   };
 
@@ -61,15 +60,15 @@ export default function Unload() {
     const lines = e.nativeEvent.lines;
     const total = lines.reduce((sum, l) => sum + l.width, 0);
     const wide = Math.max(1, ...lines.map((l) => l.x + l.width));
-    const n = Math.min(170, Math.max(50, Math.round(total / 5)));
+    const n = Math.min(450, Math.max(140, Math.round(total / 2)));
     setStars(Array.from({ length: n }, () => {
       let pick = Math.random() * total;
       const l = lines.find((q) => (pick -= q.width) <= 0) ?? lines[lines.length - 1];
       const x = l.x + Math.random() * l.width;
       return {
         x, y: l.y + Math.random() * l.height,
-        delay: 0.5 * Math.random() * (0.4 + 0.6 * (x / wide)), // roughly left to right
-        rise: 160 + Math.random() * 300, sway: (Math.random() - 0.5) * 70, r: 1.2 + Math.random() * 2, mint: Math.random() < 0.4,
+        delay: 0.6 * (0.25 * (x / wide) + 0.75 * Math.random()), // loosely left to right
+        rise: 90 + Math.random() * 380, sway: (Math.random() - 0.5) * 160, r: 0.7 + Math.random() * 1.4, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
       };
     }));
   };
@@ -77,9 +76,9 @@ export default function Unload() {
   useEffect(() => {
     if (phase !== 'going' || !where || !stars.length) return;
     fly.set(withTiming(1, { duration: AWAY_MS }));
-    const done = setTimeout(() => { setText(''); box.set(1); setPhase('gone'); }, AWAY_MS);
+    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS);
     return () => clearTimeout(done);
-  }, [phase, where, stars.length, fly, box]);
+  }, [phase, where, stars.length, fly]);
 
   // a few slow breaths: in for 4, out for 6
   useEffect(() => {
@@ -97,7 +96,6 @@ export default function Unload() {
     return () => timers.forEach(clearTimeout);
   }, [phase, ring]);
 
-  const paper = useAnimatedStyle(() => ({ opacity: box.value }));
   const words = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, fly.value * 2.4) }));
   const circle = useAnimatedStyle(() => ({ transform: [{ scale: ring.value }] }));
 
@@ -105,16 +103,18 @@ export default function Unload() {
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><UnloadArt t={clock} width={width} height={height} /></View>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="none" /></View>
+      {phase === 'write' && (
+        <View style={s.middle} pointerEvents="box-none">
+          <TextInput style={s.said} value={text} onChangeText={setText} multiline
+            placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
+            accessibilityLabel="Your worry" />
+        </View>
+      )}
       <View style={[s.body, { paddingTop: insets.top + 80 }]}>
         {(phase === 'write' || phase === 'going') && (
           <>
             <Text style={s.title}>Unload</Text>
             <Text style={s.hint}>What is on your mind? Nothing is saved.</Text>
-            <Animated.View style={[s.paper, paper]}>
-              <TextInput style={[s.input, phase === 'going' && { color: 'transparent' }]} value={text} onChangeText={setText} multiline editable={phase === 'write'}
-                placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
-                accessibilityLabel="Your worry" />
-            </Animated.View>
             {phase === 'write' && (
               <Pressable onPress={release} style={[s.btn, !text.trim() && { opacity: 0.4 }]} accessibilityRole="button">
                 <Text style={s.btnText}>Let it go</Text>
@@ -162,9 +162,7 @@ const s = StyleSheet.create({
   title: { color: '#f5f5f7', fontSize: 24, fontWeight: '600' },
   hint: { color: '#8e8e93', fontSize: 14, marginTop: 8, textAlign: 'center' },
   middle: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', paddingHorizontal: 24 },
-  said: { color: '#f5f5f7', fontSize: 20, textAlign: 'center' },
-  paper: { alignSelf: 'stretch', marginTop: 28 },
-  input: { backgroundColor: '#0c0c0e', borderWidth: 1, borderColor: '#1c1c1e', borderRadius: 20, minHeight: 150, maxHeight: 220, padding: 18, color: '#f5f5f7', fontSize: 18, textAlignVertical: 'top' },
+  said: { color: '#f5f5f7', fontSize: 22, lineHeight: 30, textAlign: 'center', padding: 0, alignSelf: 'stretch' },
   btn: { marginTop: 22, paddingVertical: 13, paddingHorizontal: 34, borderRadius: 24, backgroundColor: '#1c1c1e' },
   btnText: { color: '#f5f5f7', fontSize: 16, fontWeight: '600' },
   link: { marginTop: 18 },
