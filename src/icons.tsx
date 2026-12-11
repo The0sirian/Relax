@@ -204,4 +204,4 @@ export function WheelsIcon({ size }: { size: number }) {
 }
 
 // Which one the Night Train tile shows.
-export const TrainIcon = WheelsIcon;
+export const TrainIcon = LocomotiveIcon;
