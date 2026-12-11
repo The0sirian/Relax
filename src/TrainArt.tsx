@@ -2,11 +2,12 @@ import { BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from
 import { useMemo } from 'react';
 import { type SharedValue, useDerivedValue, type useSharedValue } from 'react-native-reanimated';
 
-export // Three rows of pine trees at different distances; far ones are dark blue and slow, near ones black and fast.
-const LAYERS = [
-  { base: 0.62, min: 0.05, max: 0.1, count: 30, color: '#0c1830', speed: 0.2 },
-  { base: 0.72, min: 0.08, max: 0.15, count: 18, color: '#070f1f', speed: 0.45 },
-  { base: 0.88, min: 0.12, max: 0.24, count: 10, color: '#03060d', speed: 1 },
+// Three rows of pine trees at different distances; far ones are lighter and slow, near ones black and fast.
+// The middle row reaches up to the middle of the screen.
+export const LAYERS = [
+  { base: 0.68, min: 0.12, max: 0.2, count: 30, color: '#18294f', speed: 0.2 },
+  { base: 0.8, min: 0.2, max: 0.3, count: 16, color: '#0c1833', speed: 0.45 },
+  { base: 0.97, min: 0.22, max: 0.38, count: 9, color: '#02040a', speed: 1 },
 ];
 
 // One row as a path, three screens wide: the same pattern every `w`, so it can scroll round without a seam.
@@ -28,47 +29,68 @@ function row(layer: (typeof LAYERS)[number], w: number, h: number, seed: number)
   return `${d} L ${3 * w} ${base} L ${3 * w} ${h} Z`;
 }
 
-// Smoke from the engine: puffs rise and drift back, faster when the train is.
-function Smoke({ i, t, speed, width, height }: { i: number; t: SharedValue<number>; speed: SharedValue<number>; width: number; height: number }) {
-  const life = useDerivedValue(() => (t.value * 0.12 + i / 7) % 1);
-  const x = useDerivedValue(() => width * (0.82 - 0.7 * life.value * (0.3 + 0.7 * speed.value)));
-  const y = useDerivedValue(() => height * (0.5 - 0.22 * life.value));
-  const r = useDerivedValue(() => 10 + 46 * life.value);
-  const opacity = useDerivedValue(() => 0.22 * Math.sin(Math.PI * life.value) * (0.3 + 0.7 * speed.value));
-  return <Circle cx={x} cy={y} r={r} color="#8d95a8" opacity={opacity}><BlurMask blur={18} style="normal" /></Circle>;
-}
-
 function Row({ d, color, factor, pos, w }: { d: string; color: string; factor: number; pos: ReturnType<typeof useSharedValue<number>>; w: number }) {
   const move = useDerivedValue(() => [{ translateX: -((pos.value * factor) % w) }]);
   return <Path path={d} color={color} transform={move} />;
 }
 
-// The night outside the train, full screen: moon, three rows of trees, and the platform when it stands in a station.
-export function TrainArt({ t, speed, pos, station, steam, width, height }: {
+// Stars: fixed in the sky, in three groups that twinkle at different times.
+const STARS = Array.from({ length: 110 }, (_, i) => {
+  const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 24634.6345;
+  return { x: a - Math.floor(a), y: b - Math.floor(b), r: 0.6 + ((i * 7) % 5) * 0.3, g: i % 3 };
+});
+
+// The station: a building with lit windows and a roof, lamp posts and a platform. It slides in from the right
+// as `station` goes 0 to 1, and out to the left as it goes on to 2.
+function Station({ station, width, height }: { station: SharedValue<number>; width: number; height: number }) {
+  const slide = useDerivedValue(() => [{ translateX: width * (1 - station.value) }]);
+  const w = width * 0.9, x0 = width * 0.05, top = height * 0.6, floor = height * 0.9;
+  return (
+    <Group transform={slide}>
+      <Rect x={x0} y={top} width={w} height={floor - top} color="#0e1424" />
+      <Path path={`M ${x0 - 14} ${top} L ${x0 + w / 2} ${top - height * 0.07} L ${x0 + w + 14} ${top} Z`} color="#080c18" />
+      {Array.from({ length: 12 }, (_, i) => (
+        <Rect key={i} x={x0 + w * (0.07 + 0.145 * (i % 6))} y={top + (floor - top) * (i < 6 ? 0.18 : 0.52)} width={w * 0.08} height={(floor - top) * 0.22}
+          color="#ffc987" opacity={0.55 + 0.15 * (i % 3)} />
+      ))}
+      <Rect x={-width * 0.1} y={floor} width={width * 1.2} height={height * 0.1} color="#14141a" />
+      {[0.18, 0.5, 0.82].map((x) => (
+        <Group key={x}>
+          <Rect x={width * x - 1.5} y={height * 0.72} width={3} height={floor - height * 0.72} color="#2a2a30" />
+          <Circle cx={width * x} cy={height * 0.72} r={14} color="#ffc987"><BlurMask blur={14} style="normal" /></Circle>
+        </Group>
+      ))}
+    </Group>
+  );
+}
+
+// The night outside the train, full screen: stars, moon, three rows of trees, and the station when it stands in one.
+export function TrainArt({ t, speed, pos, station, width, height }: {
   t: SharedValue<number>; speed: SharedValue<number>; pos: SharedValue<number>; station: SharedValue<number>;
-  steam: boolean; width: number; height: number;
+  width: number; height: number;
 }) {
   const paths = useMemo(() => LAYERS.map((l, i) => row(l, width, height, 7 + i * 13)), [width, height]);
   const sway = useDerivedValue(() => [{ translateY: (Math.sin(t.value * 4.2) * 1.2 + Math.sin(t.value * 2.7) * 0.8) * (0.2 + 0.8 * speed.value) }]);
-  const glow = useDerivedValue(() => station.value * 0.85);
+  const star0 = useDerivedValue(() => 0.55 + 0.35 * Math.sin(t.value * 0.9));
+  const star1 = useDerivedValue(() => 0.55 + 0.35 * Math.sin(t.value * 1.4 + 2));
+  const star2 = useDerivedValue(() => 0.55 + 0.35 * Math.sin(t.value * 1.9 + 4));
+  const twinkle = [star0, star1, star2];
   return (
     <Canvas style={{ width, height }}>
       <Rect x={0} y={0} width={width} height={height}>
-        <LinearGradient start={vec(0, 0)} end={vec(0, height)} colors={['#03060f', '#0b1530', '#101c3a']} />
+        <LinearGradient start={vec(0, 0)} end={vec(0, height * 0.8)} colors={['#02040c', '#0a1430', '#1a2a55']} />
       </Rect>
+      {twinkle.map((o, g) => (
+        <Group key={g} opacity={o}>
+          {STARS.filter((s) => s.g === g && s.y < 0.62).map((s, i) => <Circle key={i} cx={s.x * width} cy={s.y * height} r={s.r} color="#dfe8ff" />)}
+        </Group>
+      ))}
       <Circle cx={width * 0.76} cy={height * 0.17} r={22} color="#e9f0ff" opacity={0.85}>
         <BlurMask blur={7} style="solid" />
       </Circle>
       <Group transform={sway}>
         {LAYERS.map((l, i) => <Row key={i} d={paths[i]} color={l.color} factor={l.speed} pos={pos} w={width} />)}
-        {steam && Array.from({ length: 7 }, (_, i) => <Smoke key={i} i={i} t={t} speed={speed} width={width} height={height} />)}
-        <Rect x={0} y={height * 0.9} width={width} height={height * 0.1} color="#14141a" opacity={station} />
-        {[0.18, 0.5, 0.82].map((x) => (
-          <Group key={x} opacity={glow}>
-            <Rect x={width * x - 1.5} y={height * 0.7} width={3} height={height * 0.2} color="#2a2a30" />
-            <Circle cx={width * x} cy={height * 0.7} r={14} color="#ffc987"><BlurMask blur={14} style="normal" /></Circle>
-          </Group>
-        ))}
+        <Station station={station} width={width} height={height} />
       </Group>
     </Canvas>
   );

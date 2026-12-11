@@ -17,7 +17,7 @@ export function useClock() {
   return t;
 }
 
-// While running, the controls fade to almost nothing. A real shake brings them back for a while.
+// While running, the controls fade away completely. A real shake brings them back for a while.
 export function useFade(running: boolean) {
   const dim = useSharedValue(1);
   const style = useAnimatedStyle(() => ({ opacity: dim.value }));
@@ -26,7 +26,7 @@ export function useFade(running: boolean) {
   const [was, setWas] = useState(running);
   if (was !== running) { setWas(running); setWoke(0); }
   useEffect(() => {
-    const fade = withTiming(0.1, { duration: 2000 });
+    const fade = withTiming(0, { duration: 2000 });
     if (!running) dim.set(withTiming(1, { duration: 300 }));
     else if (!woke) dim.set(fade);
     else dim.set(withSequence(withTiming(1, { duration: 300 }), withDelay(6000, fade)));

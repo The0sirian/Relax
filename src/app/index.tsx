@@ -156,7 +156,7 @@ export default function Home() {
 
   const art = (app: 'hearth' | 'train') => app === 'hearth'
     ? <HearthArt t={clock} burn={embers} width={width} height={height} />
-    : <TrainArt t={clock} speed={still} pos={still} station={still} steam={false} width={width} height={height} />;
+    : <TrainArt t={clock} speed={still} pos={still} station={still} width={width} height={height} />;
   // a small copy of the scene, moved and scaled so the interesting part fills the tile
   const mini = (app: 'hearth' | 'train') => {
     const { at, k0 } = SCENE[app];
