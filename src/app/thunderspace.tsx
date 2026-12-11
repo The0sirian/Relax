@@ -194,6 +194,11 @@ export default function Thunderspace() {
   const linked = !!(set.url && set.token && set.lights.length);
   const lightsOn = linked && set.flashes;
 
+  // the controls fade in together with the picture the start screen fades in
+  const arrived = useSharedValue(0);
+  useEffect(() => { arrived.set(withTiming(1, { duration: 350 })); }, [arrived]);
+  const intro = useAnimatedStyle(() => ({ opacity: arrived.value }));
+
   const goHome = () => {
     setPlaying(false);
     router.back();
@@ -211,6 +216,7 @@ export default function Thunderspace() {
 
   return (
     <View style={s.screen}>
+      <Animated.View style={[StyleSheet.absoluteFill, intro]} pointerEvents="box-none">
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={goHome} app="storm" title="Thunderspace" /></View>
       {/* the bolt and the line under it are drawn by the start screen underneath */}
       <Pressable onPress={() => { setWoke(0); setPlaying((p) => !p); }} accessibilityRole="button"
@@ -254,6 +260,7 @@ export default function Thunderspace() {
             </View>
           )}
         </View>
+      </Animated.View>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.white, whiteStyle]} />
     </View>

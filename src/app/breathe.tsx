@@ -64,8 +64,8 @@ export default function Home() {
   const player = useAudioPlayer(require('../../assets/sounds/chime.wav'));
   const [st, setSt] = useState<Settings>(cached ?? DEFAULTS);
   const [ready, setReady] = useState(cached !== null);
-  const shown = useSharedValue(0); // the controls fade in once the start screen has handed over
-  useEffect(() => { shown.set(withTiming(1, { duration: 500, easing: EASE })); }, [shown]);
+  const shown = useSharedValue(0); // the controls fade in together with the picture the start screen fades in
+  useEffect(() => { shown.set(withTiming(1, { duration: 350, easing: EASE })); }, [shown]);
   const [running, setRunning] = useState(false);
   const [label, setLabel] = useState('Get ready');
   const [left, setLeft] = useState('');

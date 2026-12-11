@@ -82,7 +82,7 @@ export default function Home() {
     progress.set(withTiming(0.7, { duration: FADE_MS, easing: EASE })); // where Breathe starts
     m.set(1);
     veil.set(withTiming(1, { duration: FADE_MS }));
-    setTimeout(() => router.push(`/${app}`), FADE_MS);
+    router.push(`/${app}`); // the sub-app is see-through: its controls fade in with this picture
   };
 
   const Comp = FLOWER[flower];
