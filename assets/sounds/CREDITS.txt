@@ -5,3 +5,5 @@ waves.m4a, waves.json: "Manha fria no mar" by Felipe Ruiz P., CC BY-SA 4.0, Wiki
 rain.m4a: BigSoundBank.com (Joseph Sardin), CC0, sound id 1289.
 train.m4a, whistle.m4a, steam.m4a, steamsteamwhistle.m4a, aurora.m4a, note0-5.m4a: made for this app (synthesised).
 chime.wav: made for this app, scripts/make-chime.mjs.
+
+scan/*.m4a - spoken body parts, generated with Kokoro-82M (Apache 2.0), voices af_heart + af_nicole blended 70/30.

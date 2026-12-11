@@ -1,10 +1,11 @@
 import * as Haptics from 'expo-haptics';
-import * as Speech from 'expo-speech';
+import { createAudioPlayer } from 'expo-audio';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { BodyArt } from '@/scenes';
 import { SCAN, scanBright, scanStep } from '@/scan';
+import { VOICE } from '@/scanVoice';
 import { useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
 import { Pills, Round, Screen } from '@/shell/ui';
@@ -38,8 +39,9 @@ export default function BodyScan() {
   // the name of the part, out loud, so you can keep your eyes closed
   useEffect(() => {
     if (!(running && voice)) return;
-    playInSilentMode().then(() => Speech.speak(`${SCAN[step].name}.`, { language: 'en-US', rate: 0.8, pitch: 0.95 }));
-    return () => { Speech.stop(); };
+    const player = createAudioPlayer(VOICE[SCAN[step].spot]);
+    playInSilentMode().then(() => player.play());
+    return () => player.remove();
   }, [running, voice, step]);
 
   const { set, on } = lamps;
