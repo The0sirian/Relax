@@ -6,8 +6,8 @@ import type { Ha } from './haCore';
 const KEY = 'ha';
 const TOKEN = 'haToken';
 
-export type HaSettings = Ha & { lights: string[]; flashes: boolean; screen: boolean; trim: number; storm: string };
-export const NO_HA: HaSettings = { url: '', token: '', lights: [], flashes: true, screen: false, trim: 0, storm: 'home' };
+export type HaSettings = Ha & { lights: string[]; flashes: boolean; screen: boolean; trim: number; storm: string; cloud: boolean };
+export const NO_HA: HaSettings = { url: '', token: '', lights: [], flashes: true, screen: false, trim: 0, storm: 'home', cloud: false };
 
 // The token goes in the iPhone's keychain, everything else with the other settings.
 export async function loadHa(): Promise<HaSettings> {
@@ -18,6 +18,7 @@ export async function loadHa(): Promise<HaSettings> {
       lights: Array.isArray(raw.lights) ? raw.lights.filter((l: unknown) => typeof l === 'string') : [],
       flashes: raw.flashes !== false,
       screen: raw.screen === true,
+      cloud: raw.cloud === true,
       // the id of a recording
       storm: typeof raw.storm === 'string' && raw.storm ? raw.storm : NO_HA.storm,
       trim: Number.isFinite(raw.trim) ? Math.min(Math.max(raw.trim, -2), 3) : 0,

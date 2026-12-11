@@ -86,12 +86,12 @@ export async function flash(ha: Ha, ids: string[], send: Send = fetch, pulses: P
       .then((s) => { if (s.state === 'off') dark.add(id); }, () => {})));
     await call(ha, 'services/scene/create', { scene_id: SCENE, snapshot_entities: ids }, send);
     try {
-      const set = (body: object) => call(ha, 'services/light/turn_on', { entity_id: ids, transition: 0, ...body }, send);
+      const set = (lamps: string[], body: object) => call(ha, 'services/light/turn_on', { entity_id: lamps, transition: 0, ...body }, send);
       for (const [i, p] of pulses.entries()) {
-        await set({ brightness_pct: 100, rgb_color: [255, 255, 255] });
+        await set(p.ids ?? ids, { brightness_pct: p.bright ?? 100, rgb_color: [255, 255, 255] });
         await wait(p.on);
         if (i === pulses.length - 1) break;
-        await set({ brightness_pct: 5 });
+        await set(p.ids ?? ids, { brightness_pct: 5 });
         await wait(p.off);
       }
     } finally {

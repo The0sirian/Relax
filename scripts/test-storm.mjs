@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { burst, crossfade, dueClaps, isShake, lightLag } from '../src/storm.ts';
+import { burst, cloud, crossfade, dueClaps, isShake, lightLag } from '../src/storm.ts';
 
 assert.equal(burst(1, () => 0.999).length, 3);
 assert.equal(burst(0.5, () => 0).length, 1);
@@ -19,4 +19,19 @@ assert.deepEqual(due(59.5, 59.7), [10], 'again in the next round');
 assert.deepEqual(due(9.5, 9.7, 2), [], 'a late speaker delays the light');
 assert.deepEqual(due(11.5, 11.7, 2), [10]);
 assert.ok(Math.abs(crossfade(0.5).in ** 2 + crossfade(0.5).out ** 2 - 1) < 1e-9, 'same loudness');
+const lamps = ['a', 'b', 'c', 'd'];
+for (const volume of [0.5, 1]) {
+  for (const r of [0, 0.5, 0.999]) {
+    const jumps = cloud(lamps, volume, () => r);
+    assert.ok(jumps.length >= 3 && jumps.length <= 7);
+    jumps.forEach((p, i) => {
+      assert.ok(p.on + p.off >= 333, 'at most three per second');
+      assert.ok(p.ids.length >= 1 && p.ids.length <= 2 && p.ids.every((id) => lamps.includes(id)));
+      assert.ok(p.bright >= 30 && p.bright <= 100);
+      if (i) assert.ok(!p.ids.some((id) => jumps[i - 1].ids.includes(id)), 'jumps somewhere else');
+    });
+  }
+}
+assert.deepEqual(cloud(['a'], 1, () => 0.999)[1].ids, ['a'], 'one lamp keeps flickering');
+assert.deepEqual(cloud([], 1), []);
 console.log('storm ok');

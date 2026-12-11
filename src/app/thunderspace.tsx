@@ -13,7 +13,7 @@ import { AirPlayButton, speakerDelayMs } from '@/airplay';
 import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
-import { FADE, burst, crossfade, dueClaps, isShake, lightLag, loudness } from '@/storm';
+import { FADE, burst, cloud, crossfade, dueClaps, isShake, lightLag, loudness } from '@/storm';
 import { STORMS } from '@/storms';
 import { TopBar } from '@/TopBar';
 
@@ -91,7 +91,10 @@ export default function Thunderspace() {
       later(Math.max(0, ms - 300), () => {
         const now = setRef.current;
         // a light that cannot be reached must not disturb the rain
-        if (now.flashes && now.url && now.token) flash(now, pickLights(now.lights, volume), fetch, pulses).catch(() => {});
+        if (!(now.flashes && now.url && now.token)) return;
+        // in the cloud every chosen lamp takes part, otherwise a few of them flicker together
+        const lamps = now.cloud ? now.lights : pickLights(now.lights, volume);
+        flash(now, lamps, fetch, now.cloud ? cloud(lamps, volume) : pulses).catch(() => {});
       });
       later(ms, () => {
         const steps = (peak: number) => pulses.flatMap((p) => [
@@ -210,7 +213,10 @@ export default function Thunderspace() {
     router.back();
   };
 
-  const round = (on: boolean, name: 'bolt.fill' | 'bolt.slash' | 'iphone', label: string, press: () => void) => (
+  // off, then flashes, then inside the cloud
+  const nextLights = () => change(!set.flashes ? { flashes: true, cloud: false } : set.cloud ? { flashes: false } : { cloud: true });
+
+  const round = (on: boolean, name: 'bolt.fill' | 'bolt.slash' | 'cloud.bolt.fill' | 'iphone', label: string, press: () => void) => (
     <Pressable onPress={press} style={[s.round, on && s.roundOn]} accessibilityRole="button"
       accessibilityLabel={label} accessibilityState={{ selected: on }}>
       <SymbolView name={name} size={24} tintColor={on ? '#000' : '#8e8e93'} />
@@ -248,10 +254,13 @@ export default function Thunderspace() {
             <Text style={[s.value, { color: MINT }]}>Test: start 15 s before the loop</Text>
           </Pressable>
         )}
+        {/* the button has three states, so say which one it is in */}
+        {linked && <Text style={s.mode}>Lights: {!set.flashes ? 'off' : set.cloud ? 'inside the cloud' : 'flashes'}</Text>}
         <View style={s.buttons}>
           {/* not set up yet: the bolt opens the setup, otherwise it switches the lights on and off */}
-          {round(lightsOn, lightsOn ? 'bolt.fill' : 'bolt.slash', 'Flash the room lights',
-            () => (linked ? change({ flashes: !set.flashes }) : router.push('/lights')))}
+          {round(lightsOn, !lightsOn ? 'bolt.slash' : set.cloud ? 'cloud.bolt.fill' : 'bolt.fill',
+            !lightsOn ? 'Room lights off' : set.cloud ? 'Room lights: inside the cloud' : 'Room lights: flashes',
+            () => (linked ? nextLights() : router.push('/lights')))}
           {round(set.screen, 'iphone', 'Flash the phone screen', () => change({ screen: !set.screen }))}
           {AirPlayButton && (
             <View style={s.round} accessibilityLabel="Choose speakers">
@@ -273,6 +282,7 @@ const s = StyleSheet.create({
   slider: { width: '100%', height: 32, marginTop: 6 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: 16 },
   pill: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 18, backgroundColor: '#1c1c1e' },
+  mode: { color: '#8e8e93', fontSize: 13, marginTop: 14 },
   buttons: { flexDirection: 'row', gap: 20, marginTop: 18 },
   round: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#1c1c1e', alignItems: 'center', justifyContent: 'center' },
   roundOn: { backgroundColor: MINT },

@@ -1,5 +1,6 @@
 // Pure storm timing, so it can be tested.
-export type Pulse = { on: number; off: number };
+// `ids` and `bright` (percent) are for a flicker of only some lamps; without them all of them go full.
+export type Pulse = { on: number; off: number; ids?: string[]; bright?: number };
 
 // A recording with rain and thunder in one: two players overlap so it never stops.
 export const FADE = 3; // seconds
@@ -34,6 +35,22 @@ export const lightLag = (speakerMs: number, trim: number) => Math.max(0, speaker
 export function burst(volume: number, random: () => number = Math.random): Pulse[] {
   const count = 1 + Math.round(random() * (volume > 0.75 ? 2 : 1));
   return Array.from({ length: count }, () => ({ on: 120, off: 220 + Math.round(random() * 90) }));
+}
+
+// Inside the cloud: the flicker jumps from lamp to lamp, near and far. A loud clap gives more jumps,
+// and no more than three a second, like `burst`.
+export function cloud(ids: string[], volume: number, random: () => number = Math.random): Pulse[] {
+  if (!ids.length) return [];
+  const loud = Math.min(Math.max((volume - 0.5) * 2, 0), 1);
+  const jumps = 3 + Math.round(random() * (1 + loud * 3));
+  let last: string[] = [];
+  return Array.from({ length: jumps }, () => {
+    const fresh = ids.filter((id) => !last.includes(id)); // somewhere else than just now
+    const pool = fresh.length ? fresh : [...ids];
+    const count = Math.min(pool.length, 1 + Math.round(random() * loud));
+    last = Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+    return { ids: last, bright: 30 + Math.round(random() * 70), on: 120, off: 220 + Math.round(random() * 130) };
+  });
 }
 
 // Accelerometer reading in g; lying still it measures 1. Only a real shake gets this far from it.
