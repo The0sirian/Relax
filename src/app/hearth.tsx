@@ -5,7 +5,7 @@ import { type SharedValue, useDerivedValue, useSharedValue, withTiming } from 'r
 
 import { useClock, useCountdown, useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
-import { Pills, Round, Screen } from '@/shell/ui';
+import { Pills, Screen } from '@/shell/ui';
 import { loopOf } from '@/sound';
 
 // Tongues of flame: where, how wide, how tall (shares of the fire's size), colour and pace.
@@ -47,7 +47,7 @@ function Ember({ t, burn, i, cx, base, size }: {
 export default function Hearth() {
   const { width, height } = useWindowDimensions();
   const [running, setRunning] = useState(false);
-  const [{ minutes, rain }, change] = usePrefs('hearth', { minutes: 30, rain: false });
+  const [{ minutes }, change] = usePrefs('hearth', { minutes: 30 });
   const t = useClock();
   const burn = useSharedValue(EMBERS);
   const lamps = useLamps(running, 'hearth');
@@ -66,12 +66,6 @@ export default function Hearth() {
     fire.start();
     return () => fire.stop();
   }, [running]);
-  useEffect(() => {
-    if (!(running && rain)) return;
-    const shower = loopOf(require('../../assets/sounds/rain.m4a'));
-    shower.start(0.45);
-    return () => shower.stop();
-  }, [running, rain]);
 
   const { set, ids } = lamps;
   useEffect(() => {
@@ -105,7 +99,6 @@ export default function Hearth() {
     <Screen title="Hearth" hint={running ? `${Math.ceil(left / 60000)} min left` : 'Touch the fire to light it'} art={art}
       running={running} onToggle={() => setRunning((v) => !v)} lamps={lamps}
       controls={<Pills value={minutes} onPick={(v) => change({ minutes: v })}
-        options={[15, 30, 60].map((v) => ({ value: v, label: `${v} min` }))} />}
-      buttons={<Round icon="cloud.rain.fill" label="Rain outside" on={rain} onPress={() => change({ rain: !rain })} />} />
+        options={[15, 30, 60].map((v) => ({ value: v, label: `${v} min` }))} />} />
   );
 }

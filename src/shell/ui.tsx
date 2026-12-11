@@ -36,12 +36,12 @@ export function Round({ icon, label, on, onPress, onLongPress }: { icon: SFSymbo
   );
 }
 
-// Tap switches the room lights of this sub-app on or off, a long press opens which lamps it uses.
+// Switches the room lights of this sub-app on or off. Which lamps is chosen with the gear (it opens the picker if none is chosen yet).
 export function LampButton({ lamps, title }: { lamps: ReturnType<typeof useLamps>; title: string }) {
   const choose = () => router.push({ pathname: '/lights', params: { app: lamps.app, title } });
   return (
-    <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights. Hold to choose the lamps" on={lamps.on}
-      onPress={lamps.linked ? lamps.toggle : choose} onLongPress={choose} />
+    <Round icon={lamps.on ? 'lightbulb.fill' : 'lightbulb.slash'} label="Use the room lights" on={lamps.on}
+      onPress={lamps.linked ? lamps.toggle : choose} />
   );
 }
 
