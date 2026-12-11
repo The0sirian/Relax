@@ -73,7 +73,7 @@ export default function Hearth() {
     const timers = new Set<ReturnType<typeof setTimeout>>();
     // every lamp has its own endless flicker, so no two move together
     const flick = (lamp: string) => {
-      set({ bright: (10 + Math.random() * 50) * burn.get(), rgb: [255, 70 + Math.round(Math.random() * 90), 10], fade: 0.3 + Math.random() * 0.7 }, [lamp]);
+      set({ bright: (34 + Math.random() * 20) * burn.get(), rgb: [255, 125 + Math.round(Math.random() * 40), 25], fade: 0.5 + Math.random() * 0.8 }, [lamp]);
       timers.add(setTimeout(() => flick(lamp), 300 + Math.random() * 700));
     };
     ids.forEach((lamp) => timers.add(setTimeout(() => flick(lamp), 1500 + Math.random() * 800))); // after the lamps are remembered
