@@ -137,8 +137,10 @@ const ROWS = [
   { d: pines(6, 2, 8.5, 17.5), color: A, opacity: 0.55, speed: 2.6 },
   { d: pines(8, 3, 11, 18.5), color: C, opacity: 0.6, speed: 4.6 },
 ];
-const TRAIN = 'M2 12.8 Q2 11.6 3.2 11.6 H6 V9.8 H8.4 V11.6 H20.8 Q22 11.6 22 12.8 V18 H2 Z '
-  + `${circle(5.2, 19, 1.4)} ${circle(9.4, 19, 1.4)} ${circle(14.8, 19, 1.4)} ${circle(18.8, 19, 1.4)}`;
+// A steam locomotive facing right. The parts that overlap are all drawn the same way round so they merge into one shape;
+// the wheels are separate, so they do not cut holes into it.
+const ENGINE = 'M4 15.4 H21 V16.6 H4 Z M4 9.6 H9.2 V15.4 H4 Z M3.4 9 H9.8 V9.8 H3.4 Z '
+  + 'M9.2 11.2 Q9.2 10.4 10 10.4 H19.2 Q20.4 10.4 20.4 11.6 V15.4 H9.2 Z M17 7.4 H19.6 L19 10.6 H17.6 Z M20.4 14.6 L22 16.8 H20.4 Z';
 
 function Row({ d, color, opacity, speed, t }: (typeof ROWS)[number] & { t: ReturnType<typeof useClock> }) {
   const slide = useDerivedValue(() => [{ translateX: -((t.value * speed) % 24) }]);
@@ -149,7 +151,7 @@ function Row({ d, color, opacity, speed, t }: (typeof ROWS)[number] & { t: Retur
   );
 }
 
-export function TrainIcon({ size }: { size: number }) {
+export function LocomotiveIcon({ size }: { size: number }) {
   const t = useClock();
   return (
     <IconCanvas size={size}>
@@ -162,10 +164,44 @@ export function TrainIcon({ size }: { size: number }) {
       </Group>
       <Group>
         <Blur blur={0.3} />
-        <Flat d={TRAIN} />
-        {[8.2, 12.4, 16.6].map((x) => <Path key={x} path={`M ${x} 13 h2.4 v2.6 h-2.4 Z`} color="#e4fffa" opacity={0.75} />)}
+        <Flat d={ENGINE} />
+        <Flat d={`${circle(7, 17.6, 2)} ${circle(11.6, 17.6, 2)} ${circle(16, 18.4, 1.2)} ${circle(19.2, 18.4, 1.2)} M11.2 10.6 a1.2 1.2 0 0 1 2.4 0 Z`} />
+        <Path path="M5.2 11 h2.4 v2.4 h-2.4 Z" color="#e4fffa" opacity={0.75} />
       </Group>
       <Path path="M1 20.6 H23" color={C} style="stroke" strokeWidth={0.5} opacity={0.5} />
     </IconCanvas>
   );
 }
+
+// Just two wheels and the rod that joins them, turning.
+export function WheelsIcon({ size }: { size: number }) {
+  const t = useClock();
+  const spin = useDerivedValue(() => [{ rotate: t.value * 3 }]);
+  const rod = useDerivedValue(() => {
+    const dx = 2.6 * Math.cos(t.value * 3), dy = 2.6 * Math.sin(t.value * 3);
+    return `M ${7.2 + dx} ${12.5 + dy} L ${16.8 + dx} ${12.5 + dy}`;
+  });
+  const wheel = (cx: number) => (
+    <>
+      <Line d={circle(cx, 12.5, 4.6)} color={A} width={1.6} opacity={0.7} />
+      <Group transform={spin} origin={vec(cx, 12.5)}>
+        {[0, 1, 2].map((i) => {
+          const a = (i * Math.PI) / 3;
+          return <Line key={i} d={`M ${cx - 4.2 * Math.cos(a)} ${12.5 - 4.2 * Math.sin(a)} L ${cx + 4.2 * Math.cos(a)} ${12.5 + 4.2 * Math.sin(a)}`} color={B} width={1} opacity={0.6} />;
+        })}
+      </Group>
+      <Circle cx={cx} cy={12.5} r={1.3} color={C} opacity={0.85} blendMode="screen" />
+    </>
+  );
+  return (
+    <IconCanvas size={size} bleed={0.1}>
+      {wheel(7.2)}
+      {wheel(16.8)}
+      <Path path={rod} color={C} style="stroke" strokeWidth={1.6} strokeCap="round" opacity={0.85} blendMode="screen"><BlurMask blur={0.3} style="normal" /></Path>
+      <Path path="M1 18.2 H23" color={C} style="stroke" strokeWidth={0.5} opacity={0.5} />
+    </IconCanvas>
+  );
+}
+
+// Which one the Night Train tile shows.
+export const TrainIcon = WheelsIcon;
