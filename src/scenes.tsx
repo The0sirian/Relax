@@ -1,46 +1,42 @@
+import { PERSON } from '@/icons';
 import { Wrap } from '@/Wrap';
-import { BlurMask, Circle, Group, Path, RoundedRect, Skia } from '@shopify/react-native-skia';
+import { BlurMask, Circle, Group, Path, Skia } from '@shopify/react-native-skia';
 import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 
 // The pictures of the sub-apps when nothing has started. Each sub-app draws its own with these, and the start
 // screen shows the same one small in its tile and grows it when you open the sub-app.
 
-// ---- Body Scan: a simple body on a 100 x 220 grid. Circles are [x, y, r]; boxes are [x, y, width, height].
+// ---- Body Scan: the standing person of the start screen icon (24 x 24 grid), with a glowing dot on the part to relax.
+// Each spot is a list of [x, y] dots on that grid.
 export const BODY: Record<string, number[][]> = {
-  crown: [[50, 8, 8]],
-  face: [[50, 21, 13]],
-  neck: [[45, 35, 10, 9]],
-  shoulders: [[26, 44, 48, 12]],
-  chest: [[33, 57, 34, 27]],
-  belly: [[35, 85, 30, 25]],
-  hips: [[34, 111, 32, 16]],
-  arms: [[18, 47, 10, 62], [72, 47, 10, 62]],
-  hands: [[23, 116, 6], [77, 116, 6]],
-  thighs: [[35, 128, 13, 34], [52, 128, 13, 34]],
-  knees: [[41.5, 167, 6.5], [58.5, 167, 6.5]],
-  shins: [[36, 174, 11, 34], [53, 174, 11, 34]],
-  feet: [[31, 209, 17, 8], [52, 209, 17, 8]],
+  crown: [[12, 1.3]],
+  face: [[12, 2.1]],
+  neck: [[12, 3.7]],
+  shoulders: [[14.2, 5.2], [9.8, 5.2]],
+  chest: [[12, 7]],
+  belly: [[12, 10]],
+  hips: [[12, 12.8]],
+  arms: [[15.3, 9.2], [8.7, 9.2]],
+  hands: [[16.6, 12.9], [7.4, 12.9]],
+  thighs: [[13.2, 15.5], [10.8, 15.5]],
+  knees: [[13.1, 17.5], [10.9, 17.5]],
+  shins: [[13.3, 19.8], [10.7, 19.8]],
+  feet: [[13.4, 22.3], [10.6, 22.3]],
 };
-export const bodyScale = (width: number, height: number) => Math.min(width / 130, (height * 0.46) / 222);
 
 export function BodyArt({ width, height, lit, flat }: { width: number; height: number; lit?: string; flat?: boolean }) {
-  const k = bodyScale(width, height);
-  const ox = width / 2 - 50 * k, oy = height * 0.13;
-  const shape = (p: number[], key: string, color: string) => p.length === 3
-    ? <Circle key={key} cx={ox + p[0] * k} cy={oy + p[1] * k} r={p[2] * k} color={color} />
-    : <RoundedRect key={key} x={ox + p[0] * k} y={oy + p[1] * k} width={p[2] * k} height={p[3] * k} r={5 * k} color={color} />;
+  const k = Math.min(width / 16, (height * 0.5) / 24);
   return (
     <Wrap flat={flat} width={width} height={height}>
-      {Object.entries(BODY).flatMap(([name, shapes]) => shapes.map((p, i) => shape(p, name + i, '#1a2f29')))}
-      {lit && (
-        <>
-          <Group opacity={0.8}>
-            <BlurMask blur={14} style="normal" />
-            {BODY[lit].map((p, i) => shape(p, `glow${i}`, '#24dfb2'))}
+      <Group transform={[{ translateX: width / 2 - 12 * k }, { translateY: height * 0.13 }, { scale: k }]}>
+        <Path path={PERSON} color="#1a2f29" />
+        {lit && BODY[lit].map(([x, y], i) => (
+          <Group key={i}>
+            <Circle cx={x} cy={y} r={1.5} color="#24dfb2" opacity={0.85}><BlurMask blur={1.4} style="normal" /></Circle>
+            <Circle cx={x} cy={y} r={0.55} color="#e4fffa" />
           </Group>
-          {BODY[lit].map((p, i) => shape(p, `lit${i}`, '#9ff2da'))}
-        </>
-      )}
+        ))}
+      </Group>
     </Wrap>
   );
 }
