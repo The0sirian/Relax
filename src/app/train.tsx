@@ -59,8 +59,8 @@ export default function NightTrain() {
     const watch = setInterval(() => {
       const now = (pos.get() * POST_FACTOR) % POST_GAP;
       if (rooms.length && was < middle && now >= middle) {
-        // the light sweeps over the lamps one after another, in the order chosen
-        rooms.forEach((id, i) => later(i * 450, () => { set(PASS, [id]); later(1000, () => set(NIGHT, [id])); }));
+        // the light comes from the right: the last lamp in the list (the rightmost) lights first
+        [...rooms].reverse().forEach((id, i) => later(i * 450, () => { set(PASS, [id]); later(1000, () => set(NIGHT, [id])); }));
       }
       was = now;
     }, 80);

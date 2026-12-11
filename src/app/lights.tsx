@@ -117,7 +117,7 @@ export default function Lights() {
             onChange={(picks) => { setMine({ ...mine, picks }); saveLamps(app, { ...mine, picks }); }} />
         </View>
       )}
-      {app === 'train' && <Text style={s.note}>Each lamp post that goes by sweeps light across the lamps in this order. The posts come from the right, so put the lamp on the right first. Drag the handle on the right of a row to change the order.</Text>}
+      {app === 'train' && <Text style={s.note}>Put the lamps in this list from left to right, as you see them in the room, with the leftmost lamp as 1. Each lamp post that goes by sweeps light across them from the right. Drag the handle on the right of a row to change the order.</Text>}
       {!!note && <Text style={s.note}>{note}</Text>}
       {rooms.map((room) => {
         const inRoom = lights.filter((l) => l.room === room);

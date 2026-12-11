@@ -11,14 +11,8 @@ export default function RootLayout() {
         {/* The start screen animates into and out of these itself, and stays visible behind them. */}
         <Stack.Screen name="breathe" options={seeThrough} />
         <Stack.Screen name="thunderspace" options={seeThrough} />
-        <Stack.Screen name="hearth" options={seeThrough} />
-        <Stack.Screen name="train" options={seeThrough} />
-        <Stack.Screen name="scan" options={seeThrough} />
-        <Stack.Screen name="tides" options={seeThrough} />
-        <Stack.Screen name="aurora" options={seeThrough} />
-        <Stack.Screen name="unload" options={seeThrough} />
-        <Stack.Screen name="focus" options={seeThrough} />
-        <Stack.Screen name="ripples" options={seeThrough} />
+        {/* no swipe down to close: dragging the lamp order would close it */}
+        <Stack.Screen name="lights" options={{ gestureEnabled: false }} />
       </Stack>
     </>
   );
