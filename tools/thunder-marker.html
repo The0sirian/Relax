@@ -101,10 +101,9 @@ let ex, name = '', duration = 0, found = [], edits = { added: [], removed: [] };
 const limit = () => 21 - $('sens').value;
 const time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const keep = () => { try { localStorage.setItem(name, JSON.stringify({ ...edits, sens: $('sens').value })); } catch {} };
-const near = (a, b) => Math.abs(a - b) < 2;
 
 function refresh() {
-  const auto = claps(ex, limit()).filter((c) => !edits.removed.some((r) => near(r, c.t)));
+  const auto = claps(ex, limit()).filter((c) => !edits.removed.some((r) => r >= c.t - 2 && r <= c.end));
   found = auto.concat(edits.added).sort((a, b) => a.t - b.t);
   $('count').textContent = `${found.length} claps`;
   $('list').replaceChildren(...found.map((c, i) => {
