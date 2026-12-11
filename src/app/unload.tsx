@@ -1,4 +1,4 @@
-import { BlurMask, Canvas, Circle, matchFont, Text as SkText } from '@shopify/react-native-skia';
+import { Canvas, Group, matchFont, Points, Text as SkText } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -14,34 +14,42 @@ import { TopBar } from '@/TopBar';
 const AWAY_MS = 6500;
 const FONT = matchFont({ fontFamily: 'Helvetica', fontSize: 22 });
 
-type Star = { x: number; y: number; delay: number; life: number; rise: number; sway: number; r: number; tint: string };
+type Star = { x: number; y: number; delay: number; life: number; rise: number; sway: number; look: number };
 type Glyph = { ch: string; x: number; y: number; delay: number; dir: number };
 
 // The text is drawn again letter by letter in the same place. Each letter fades away and, as it does, leaves stars
-// behind that drift up and out, slowly and softly.
-const TINTS = ['#e4f6ff', '#bfe9ff', MINT, '#d9c7ff', '#ffffff'];
+// behind that blow outwards. To keep it light, letters and stars are grouped by the moment they start (BUCKETS
+// groups), and every group is animated as one piece instead of every letter and star on its own.
+const BUCKETS = 8;
+const STEP = 0.075;
+const LOOKS = [{ color: '#e4f6ff', width: 2.6 }, { color: MINT, width: 2.6 }, { color: '#ffffff', width: 4 }, { color: '#d9c7ff', width: 4 }];
+const bucketOf = (delay: number) => Math.min(BUCKETS - 1, Math.floor(delay / STEP));
 const progress = (t: SharedValue<number>, delay: number, span: number) => {
   'worklet';
   return Math.min(1, Math.max(0, (t.value - delay) / span));
 };
 
-function Letter({ t, g, at }: { t: SharedValue<number>; g: Glyph; at: LayoutRectangle }) {
-  const opacity = useDerivedValue(() => 1 - progress(t, g.delay, 0.12));
-  const y = useDerivedValue(() => at.y + g.y - 5 * progress(t, g.delay, 0.12));
-  const x = useDerivedValue(() => at.x + g.x + 10 * g.dir * progress(t, g.delay, 0.12));
-  return <SkText x={x} y={y} text={g.ch} font={FONT} color="#f5f5f7" opacity={opacity} />;
+function Letters({ t, shown, items, b, at }: { t: SharedValue<number>; shown: SharedValue<number>; items: Glyph[]; b: number; at: LayoutRectangle }) {
+  const opacity = useDerivedValue(() => (1 - progress(t, b * STEP, 0.12)) * shown.value);
+  const move = useDerivedValue(() => [{ translateY: -5 * progress(t, b * STEP, 0.12) }]);
+  return (
+    <Group opacity={opacity} transform={move}>
+      {items.map((g, i) => <SkText key={i} x={at.x + g.x} y={at.y + g.y} text={g.ch} font={FONT} color="#f5f5f7" />)}
+    </Group>
+  );
 }
 
-function Spark({ t, star, at }: { t: SharedValue<number>; star: Star; at: LayoutRectangle }) {
-  const p = useDerivedValue(() => progress(t, star.delay, star.life));
-  const x = useDerivedValue(() => at.x + star.x + star.sway * p.value);
-  const y = useDerivedValue(() => at.y + star.y - star.rise * Math.pow(p.value, 1.3) + 5 * Math.sin(p.value * 9 + star.x));
-  const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 14) * (1 - p.value * p.value * p.value)));
-  return (
-    <Circle cx={x} cy={y} r={star.r} color={star.tint} opacity={opacity}>
-      <BlurMask blur={0.8} style="normal" />
-    </Circle>
-  );
+function Dust({ t, items, b, look, at }: { t: SharedValue<number>; items: Star[]; b: number; look: number; at: LayoutRectangle }) {
+  const points = useDerivedValue(() => items.map((star) => {
+    const p = progress(t, star.delay, star.life);
+    if (p <= 0 || p >= 1) return { x: -50, y: -50 };
+    return { x: at.x + star.x + star.sway * p, y: at.y + star.y - star.rise * Math.pow(p, 1.3) + 5 * Math.sin(p * 9 + star.x) };
+  }));
+  const opacity = useDerivedValue(() => {
+    const p = progress(t, b * STEP + 0.04, 0.42);
+    return p <= 0 ? 0 : Math.min(1, p * 14) * (1 - p * p * p);
+  });
+  return <Points points={points} mode="points" color={LOOKS[look].color} style="stroke" strokeWidth={LOOKS[look].width} strokeCap="round" opacity={opacity} />;
 }
 
 // Type a worry and let it go. Nothing is saved or sent: the text only lives on this screen.
@@ -55,6 +63,7 @@ export default function Unload() {
   const [where, setWhere] = useState<LayoutRectangle | null>(null);
   const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [stars, setStars] = useState<Star[]>([]);
+  const shown = useSharedValue(0); // the drawn letters appear in the same moment the typed text steps aside
 
   const [hidden, setHidden] = useState(false); // the typed text steps aside once the drawn letters are on screen
 
@@ -65,6 +74,7 @@ export default function Unload() {
     setWhere(null);
     setGlyphs([]);
     setHidden(false);
+    shown.set(0);
     setStars([]);
     fly.set(0);
     setPhase('going');
@@ -91,21 +101,21 @@ export default function Unload() {
         x += w;
       });
     });
-    const each = Math.min(6, Math.max(2, Math.round(700 / Math.max(1, letters.length))));
+    const each = Math.min(6, Math.max(2, Math.round(600 / Math.max(1, letters.length))));
     setGlyphs(letters);
     setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
       x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.06 * Math.random(),
-      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 300 * g.dir + (Math.random() - 0.5) * 360, r: 1 + Math.random() * 1.8, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+      life: 0.3 + 0.25 * Math.random(), rise: 30 + Math.random() * 240, sway: 300 * g.dir + (Math.random() - 0.5) * 360, look: Math.floor(Math.random() * LOOKS.length),
     }))));
   };
 
   useEffect(() => {
     if (phase !== 'going' || !where || !stars.length) return;
     // A new canvas needs a moment to draw its first frame; until then the typed text stays, so nothing blinks.
-    const go = setTimeout(() => { setHidden(true); fly.set(withTiming(1, { duration: AWAY_MS })); }, 250);
-    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS + 250);
+    const go = setTimeout(() => { setHidden(true); shown.set(1); fly.set(withTiming(1, { duration: AWAY_MS })); }, 200);
+    const done = setTimeout(() => { setText(''); setPhase('gone'); }, AWAY_MS + 200);
     return () => { clearTimeout(go); clearTimeout(done); };
-  }, [phase, where, stars.length, fly]);
+  }, [phase, where, stars.length, fly, shown]);
 
   return (
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
@@ -134,7 +144,7 @@ export default function Unload() {
         {phase === 'gone' && (
           <>
             <Text style={s.title}>It is gone.</Text>
-            <Pressable onPress={() => setPhase('write')} style={s.btn} accessibilityRole="button">
+            <Pressable onPress={() => { setHidden(false); setPhase('write'); }} style={s.btn} accessibilityRole="button">
               <Text style={s.btnText}>Write more</Text>
             </Pressable>
           </>
@@ -147,8 +157,13 @@ export default function Unload() {
             <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={sow}>{text}</Text>
           </View>
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-            {where && glyphs.map((g, i) => <Letter key={i} t={fly} g={g} at={where} />)}
-            {where && stars.map((star, i) => <Spark key={i} t={fly} star={star} at={where} />)}
+            {where && Array.from({ length: BUCKETS }, (_, b) => (
+              <Letters key={b} t={fly} shown={shown} b={b} at={where} items={glyphs.filter((g) => bucketOf(g.delay) === b)} />
+            ))}
+            {where && Array.from({ length: BUCKETS * LOOKS.length }, (_, k) => {
+              const b = Math.floor(k / LOOKS.length), look = k % LOOKS.length;
+              return <Dust key={k} t={fly} b={b} look={look} at={where} items={stars.filter((q) => bucketOf(q.delay) === b && q.look === look)} />;
+            })}
           </Canvas>
         </>
       )}
