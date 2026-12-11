@@ -130,8 +130,12 @@ export default function Thunderspace() {
     let ticker: ReturnType<typeof setInterval> | undefined;
     if (setRef.current.storm) {
       Object.assign(stormA, { volume: 1 });
-      stormA.seekTo(0).then(() => { if (!stopped) stormA.play(); }, () => {});
-      ticker = setInterval(follow, 100);
+      // follow only once it has rewound: the old position would fire every clap before it at once
+      stormA.seekTo(0).then(() => {
+        if (stopped) return;
+        stormA.play();
+        ticker = setInterval(follow, 100);
+      }, () => {});
     } else {
       Object.assign(rain, { loop: true });
       rain.play();
