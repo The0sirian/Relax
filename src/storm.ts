@@ -37,6 +37,13 @@ export function burst(volume: number, random: () => number = Math.random): Pulse
   return Array.from({ length: count }, () => ({ on: 120, off: 220 + Math.round(random() * 90) }));
 }
 
+// Two or three of the chosen lamps (all of them if there are fewer), new ones for every clap.
+export function cloudLamps(ids: string[], random: () => number = Math.random): string[] {
+  const pool = [...ids];
+  const count = Math.min(pool.length, 2 + Math.round(random()));
+  return Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+}
+
 // Inside the cloud: the flicker jumps from lamp to lamp, near and far. A loud clap gives more jumps,
 // and no more than three a second, like `burst`.
 export function cloud(ids: string[], volume: number, random: () => number = Math.random): Pulse[] {

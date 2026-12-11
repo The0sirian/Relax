@@ -13,7 +13,7 @@ import { AirPlayButton, speakerDelayMs } from '@/airplay';
 import { live, strike } from '@/art';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { flash, pickLights, settle } from '@/haCore';
-import { FADE, burst, cloud, crossfade, dueClaps, isShake, lightLag, loudness } from '@/storm';
+import { FADE, burst, cloud, cloudLamps, crossfade, dueClaps, isShake, lightLag, loudness } from '@/storm';
 import { STORMS } from '@/storms';
 import { TopBar } from '@/TopBar';
 
@@ -92,8 +92,8 @@ export default function Thunderspace() {
         const now = setRef.current;
         // a light that cannot be reached must not disturb the rain
         if (!(now.flashes && now.url && now.token)) return;
-        // in the cloud every chosen lamp takes part, otherwise a few of them flicker together
-        const lamps = now.cloud ? now.lights : pickLights(now.lights, volume);
+        // in the cloud the flicker jumps between two or three lamps, otherwise a few flicker together
+        const lamps = now.cloud ? cloudLamps(now.lights) : pickLights(now.lights, volume);
         flash(now, lamps, fetch, now.cloud ? cloud(lamps, volume) : pulses).catch(() => {});
       });
       later(ms, () => {

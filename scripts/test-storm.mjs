@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { burst, cloud, crossfade, dueClaps, isShake, lightLag } from '../src/storm.ts';
+import { burst, cloud, cloudLamps, crossfade, dueClaps, isShake, lightLag } from '../src/storm.ts';
 
 assert.equal(burst(1, () => 0.999).length, 3);
 assert.equal(burst(0.5, () => 0).length, 1);
@@ -34,4 +34,8 @@ for (const volume of [0.5, 1]) {
 }
 assert.deepEqual(cloud(['a'], 1, () => 0.999)[1].ids, ['a'], 'one lamp keeps flickering');
 assert.deepEqual(cloud([], 1), []);
+assert.equal(cloudLamps(lamps, () => 0).length, 2);
+assert.equal(cloudLamps(lamps, () => 0.999).length, 3);
+assert.equal(new Set(cloudLamps(lamps, () => 0.999)).size, 3, 'no lamp twice');
+assert.deepEqual(cloudLamps(['a'], () => 0.999), ['a']);
 console.log('storm ok');
