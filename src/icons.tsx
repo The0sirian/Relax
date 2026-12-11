@@ -47,10 +47,21 @@ function Line({ d, color, width = 1.8, opacity = 0.65 }: { d: string; color: str
 }
 const circle = (x: number, y: number, r: number) => `M ${x - r} ${y} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`;
 
+// The figure, with a soft band of light that scans slowly from head to toe and back.
 export function ScanIcon({ size }: { size: number }) {
+  const t = useClock();
+  const d = `${circle(12, 4.2, 2.6)} M8 8.5 h8 q1.5 0 1.7 1.6 l0.8 5.4 h-2.3 l-0.7 -4 v10.5 h-2.5 v-6.5 h-1 v6.5 H8.5 V12 l-0.7 4 H5.5 l0.8 -5.4 Q6.5 8.5 8 8.5 Z`;
+  const y = useDerivedValue(() => 12 + 11 * Math.sin(t.value * 1.2));
+  const band = useDerivedValue(() => [{ translateY: y.value }]);
   return (
     <IconCanvas size={size}>
-      <Flat d={`${circle(12, 4.2, 2.6)} M8 8.5 h8 q1.5 0 1.7 1.6 l0.8 5.4 h-2.3 l-0.7 -4 v10.5 h-2.5 v-6.5 h-1 v6.5 H8.5 V12 l-0.7 4 H5.5 l0.8 -5.4 Q6.5 8.5 8 8.5 Z`} />
+      <Path path={d} color={B} opacity={0.35} />
+      <Group clip={d}>
+        <Group transform={band}>
+          <Rect x={0} y={-3} width={24} height={6} color={C} opacity={0.85}><BlurMask blur={2.2} style="normal" /></Rect>
+        </Group>
+      </Group>
+      <Path path={d} color={A} opacity={0.35} blendMode="screen" />
     </IconCanvas>
   );
 }
