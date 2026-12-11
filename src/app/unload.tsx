@@ -1,11 +1,9 @@
-import { BlurMask, Canvas, Circle } from '@shopify/react-native-skia';
+import { BlurMask, Canvas, Circle, matchFont, Text as SkText } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Keyboard, type LayoutRectangle, Pressable, StyleSheet, Text, type TextLayoutEvent, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, {
-  type SharedValue, useAnimatedStyle, useDerivedValue, useSharedValue, withSequence, withTiming,
-} from 'react-native-reanimated';
+import { type SharedValue, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { UnloadArt } from '@/scenes';
@@ -14,14 +12,27 @@ import { MINT } from '@/shell/ui';
 import { TopBar } from '@/TopBar';
 
 const AWAY_MS = 6500;
-const BREATHS = 3;
+const FONT = matchFont({ fontFamily: 'Helvetica', fontSize: 22 });
 
 type Star = { x: number; y: number; delay: number; rise: number; sway: number; r: number; tint: string };
+type Glyph = { ch: string; x: number; y: number; delay: number };
 
-// One star, born where a letter of the text was, then drifting up and out, slowly and softly.
+// The text is drawn again letter by letter in the same place. Each letter fades away and, as it does, leaves stars
+// behind that drift up and out, slowly and softly.
 const TINTS = ['#e4f6ff', '#bfe9ff', MINT, '#d9c7ff', '#ffffff'];
+const progress = (t: SharedValue<number>, delay: number, span: number) => {
+  'worklet';
+  return Math.min(1, Math.max(0, (t.value - delay) / span));
+};
+
+function Letter({ t, g, at }: { t: SharedValue<number>; g: Glyph; at: LayoutRectangle }) {
+  const opacity = useDerivedValue(() => 1 - progress(t, g.delay, 0.12));
+  const y = useDerivedValue(() => at.y + g.y - 5 * progress(t, g.delay, 0.12));
+  return <SkText x={at.x + g.x} y={y} text={g.ch} font={FONT} color="#f5f5f7" opacity={opacity} />;
+}
+
 function Spark({ t, star, at }: { t: SharedValue<number>; star: Star; at: LayoutRectangle }) {
-  const p = useDerivedValue(() => Math.min(1, Math.max(0, (t.value - star.delay) / (1 - star.delay))));
+  const p = useDerivedValue(() => progress(t, star.delay, 1 - star.delay));
   const x = useDerivedValue(() => at.x + star.x + star.sway * p.value + 8 * Math.sin(p.value * 5 + star.y));
   const y = useDerivedValue(() => at.y + star.y - star.rise * Math.pow(p.value, 1.4));
   const opacity = useDerivedValue(() => (p.value <= 0 ? 0 : Math.min(1, p.value * 6) * (1 - p.value) * (0.6 + 0.4 * Math.sin(p.value * 14 + star.x))));
@@ -37,40 +48,49 @@ export default function Unload() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
-  const [phase, setPhase] = useState<'write' | 'going' | 'gone' | 'breathe'>('write');
-  const [breath, setBreath] = useState('');
+  const [phase, setPhase] = useState<'write' | 'going' | 'gone'>('write');
   const clock = useClock();
   const fly = useSharedValue(0);
   const [where, setWhere] = useState<LayoutRectangle | null>(null);
+  const [glyphs, setGlyphs] = useState<Glyph[]>([]);
   const [stars, setStars] = useState<Star[]>([]);
-  const ring = useSharedValue(0.4);
 
   const release = () => {
     if (!text.trim()) return;
     Keyboard.dismiss();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     setWhere(null);
+    setGlyphs([]);
     setStars([]);
     fly.set(0);
     setPhase('going');
   };
 
-  // the letters turn into stars along the lines of the centred text (positions relative to the text)
+  // Place every letter where the centred text has it (positions relative to the text), and give each some stars.
   const sow = (e: TextLayoutEvent) => {
     const lines = e.nativeEvent.lines;
-    const total = lines.reduce((sum, l) => sum + l.width, 0);
     const wide = Math.max(1, ...lines.map((l) => l.x + l.width));
-    const n = Math.min(450, Math.max(140, Math.round(total / 2)));
-    setStars(Array.from({ length: n }, () => {
-      let pick = Math.random() * total;
-      const l = lines.find((q) => (pick -= q.width) <= 0) ?? lines[lines.length - 1];
-      const x = l.x + Math.random() * l.width;
-      return {
-        x, y: l.y + Math.random() * l.height,
-        delay: 0.6 * (0.25 * (x / wide) + 0.75 * Math.random()), // loosely left to right
-        rise: 90 + Math.random() * 380, sway: (Math.random() - 0.5) * 160, r: 0.7 + Math.random() * 1.4, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
-      };
-    }));
+    const letters: Glyph[] = [];
+    lines.forEach((l, li) => {
+      const text = l.text.replace(/\n$/, '');
+      const widths = FONT.getGlyphWidths(FONT.getGlyphIDs(text));
+      const sum = widths.reduce((a, b) => a + b, 0) || 1;
+      const k = l.width / sum; // the real font is not exactly this one: stretch to the real width of the line
+      let x = l.x;
+      [...text].forEach((ch, i) => {
+        const w = (widths[i] ?? 0) * k;
+        if (ch.trim()) {
+          letters.push({ ch, x, y: l.y + l.ascender, delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()) });
+        }
+        x += w;
+      });
+    });
+    const each = Math.min(4, Math.max(1, Math.round(450 / Math.max(1, letters.length))));
+    setGlyphs(letters);
+    setStars(letters.flatMap((g) => Array.from({ length: each }, () => ({
+      x: g.x + Math.random() * 12, y: g.y - Math.random() * 16, delay: g.delay + 0.02 + 0.08 * Math.random(),
+      rise: 90 + Math.random() * 380, sway: (Math.random() - 0.5) * 160, r: 0.7 + Math.random() * 1.4, tint: TINTS[Math.floor(Math.random() * TINTS.length)],
+    }))));
   };
 
   useEffect(() => {
@@ -80,33 +100,15 @@ export default function Unload() {
     return () => clearTimeout(done);
   }, [phase, where, stars.length, fly]);
 
-  // a few slow breaths: in for 4, out for 6
-  useEffect(() => {
-    if (phase !== 'breathe') return;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    for (let i = 0; i < BREATHS; i++) {
-      timers.push(setTimeout(() => {
-        setBreath('Breathe in');
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-        ring.set(withSequence(withTiming(1, { duration: 4000 }), withTiming(0.4, { duration: 6000 })));
-      }, i * 10000));
-      timers.push(setTimeout(() => setBreath('Breathe out'), i * 10000 + 4000));
-    }
-    timers.push(setTimeout(() => setPhase('write'), BREATHS * 10000));
-    return () => timers.forEach(clearTimeout);
-  }, [phase, ring]);
-
-  const words = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, fly.value * 2.4) }));
-  const circle = useAnimatedStyle(() => ({ transform: [{ scale: ring.value }] }));
-
   return (
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><UnloadArt t={clock} width={width} height={height} /></View>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="none" /></View>
       {phase === 'write' && (
         <View style={s.middle} pointerEvents="box-none">
-          <TextInput style={s.said} value={text} onChangeText={setText} multiline
-            placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
+          {/* the return key lets it go */}
+          <TextInput style={s.said} value={text} onChangeText={setText} multiline submitBehavior="submit" returnKeyType="done"
+            onSubmitEditing={release} placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark"
             accessibilityLabel="Your worry" />
         </View>
       )}
@@ -125,28 +127,20 @@ export default function Unload() {
         {phase === 'gone' && (
           <>
             <Text style={s.title}>It is gone.</Text>
-            <Pressable onPress={() => setPhase('breathe')} style={s.btn} accessibilityRole="button">
-              <Text style={s.btnText}>Breathe three times</Text>
-            </Pressable>
-            <Pressable onPress={() => setPhase('write')} style={s.link} accessibilityRole="button">
-              <Text style={s.hint}>Write something else</Text>
+            <Pressable onPress={() => setPhase('write')} style={s.btn} accessibilityRole="button">
+              <Text style={s.btnText}>Write more</Text>
             </Pressable>
           </>
-        )}
-        {phase === 'breathe' && (
-          <View style={s.breathing}>
-            <Animated.View style={[s.ring, circle]} />
-            <Text style={s.title}>{breath}</Text>
-          </View>
         )}
       </View>
       {phase === 'going' && (
         <>
+          {/* invisible: it only tells where the lines of the centred text are */}
           <View style={s.middle} pointerEvents="none">
-            <Animated.Text style={[s.said, words]} onLayout={(e) => setWhere(e.nativeEvent.layout)}
-              onTextLayout={sow}>{text}</Animated.Text>
+            <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={sow}>{text}</Text>
           </View>
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+            {where && glyphs.map((g, i) => <Letter key={i} t={fly} g={g} at={where} />)}
             {where && stars.map((star, i) => <Spark key={i} t={fly} star={star} at={where} />)}
           </Canvas>
         </>
@@ -165,7 +159,4 @@ const s = StyleSheet.create({
   said: { color: '#f5f5f7', fontSize: 22, lineHeight: 30, textAlign: 'center', padding: 0, alignSelf: 'stretch' },
   btn: { marginTop: 22, paddingVertical: 13, paddingHorizontal: 34, borderRadius: 24, backgroundColor: '#1c1c1e' },
   btnText: { color: '#f5f5f7', fontSize: 16, fontWeight: '600' },
-  link: { marginTop: 18 },
-  breathing: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', gap: 30, paddingBottom: 120 },
-  ring: { width: 220, height: 220, borderRadius: 110, backgroundColor: '#12433a', borderWidth: 2, borderColor: MINT },
 });
