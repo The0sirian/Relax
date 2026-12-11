@@ -5,16 +5,16 @@ import { useWindowDimensions } from 'react-native';
 
 import { BodyArt } from '@/scenes';
 import { SCAN, scanBright, scanStep } from '@/scan';
-import { VOICE } from '@/scanVoice';
+import { type Guide, VOICE } from '@/scanVoice';
 import { useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
-import { Pills, Round, Screen } from '@/shell/ui';
+import { Pills, Screen } from '@/shell/ui';
 import { playInSilentMode } from '@/sound';
 
 export default function BodyScan() {
   const { width, height } = useWindowDimensions();
   const [running, setRunning] = useState(false);
-  const [{ secs, voice }, change] = usePrefs('scan', { secs: 20, voice: true });
+  const [{ secs, guide }, change] = usePrefs<{ secs: number; guide: Guide }>('scan', { secs: 20, guide: 'names' });
   const [step, setStep] = useState(0);
   const lamps = useLamps(running, 'scan');
 
@@ -38,11 +38,11 @@ export default function BodyScan() {
 
   // the name of the part, out loud, so you can keep your eyes closed
   useEffect(() => {
-    if (!(running && voice)) return;
-    const player = createAudioPlayer(VOICE[SCAN[step].spot]);
+    if (!(running && guide !== 'off')) return;
+    const player = createAudioPlayer(VOICE[guide as Exclude<Guide, 'off'>][SCAN[step].spot]);
     playInSilentMode().then(() => player.play());
     return () => player.remove();
-  }, [running, voice, step]);
+  }, [running, guide, step]);
 
   const { set, on } = lamps;
   useEffect(() => {
@@ -59,9 +59,13 @@ export default function BodyScan() {
   return (
     <Screen title="Body Scan" hint={running ? SCAN[step].name : 'Lie down and touch the body to begin'} art={art}
       running={running} onToggle={() => { setStep(0); setRunning((v) => !v); }} lamps={lamps}
-      controls={<Pills value={secs} onPick={(v) => change({ secs: v })}
-        options={[10, 20, 30].map((v) => ({ value: v, label: `${v} s each` }))} />}
-      buttons={<Round icon={voice ? 'speaker.wave.2.fill' : 'speaker.slash.fill'} label="Say the body parts out loud" on={voice}
-        onPress={() => change({ voice: !voice })} />} />
+      controls={(
+        <>
+          <Pills value={secs} onPick={(v) => change({ secs: v })}
+            options={[10, 20, 30].map((v) => ({ value: v, label: `${v} s each` }))} />
+          <Pills value={guide} onPick={(v) => change({ guide: v })}
+            options={[{ value: 'off', label: 'Silent' }, { value: 'names', label: 'Names' }, { value: 'short', label: 'Guide' }, { value: 'guided', label: 'Guided' }]} />
+        </>
+      )} />
   );
 }
