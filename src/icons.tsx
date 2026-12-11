@@ -1,4 +1,4 @@
-import { BlurMask, Canvas, Circle, Group, Path, rect, rrect } from '@shopify/react-native-skia';
+import { Blur, BlurMask, Canvas, Circle, Group, LinearGradient, Path, Rect, vec } from '@shopify/react-native-skia';
 import type { ReactNode } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
 
@@ -11,10 +11,13 @@ const A = '#1fe0b0';
 const B = '#00c8e8';
 const C = '#b4f7da';
 
-function IconCanvas({ size, children }: { size: number; children: ReactNode }) {
+// `bleed`: how far the drawing may reach beyond the icon (in icon sizes). The icon keeps its own size in the layout,
+// so a glow can fill the whole tile it sits in.
+function IconCanvas({ size, bleed = 0, children }: { size: number; bleed?: number; children: ReactNode }) {
+  const pad = size * bleed;
   return (
-    <Canvas style={{ width: size, height: size }} pointerEvents="none">
-      <Group transform={[{ scale: size / 24 }]}>{children}</Group>
+    <Canvas style={{ width: size + 2 * pad, height: size + 2 * pad, margin: -pad }} pointerEvents="none">
+      <Group transform={[{ translateX: pad }, { translateY: pad }, { scale: size / 24 }]}>{children}</Group>
     </Canvas>
   );
 }
@@ -111,8 +114,8 @@ export function HearthIcon({ size }: { size: number }) {
     </Group>
   );
   return (
-    <IconCanvas size={size}>
-      <Circle cx={12} cy={15} r={9} color={A} opacity={glow}><BlurMask blur={3.5} style="normal" /></Circle>
+    <IconCanvas size={size} bleed={0.9}>
+      <Circle cx={12} cy={15} r={13} color={A} opacity={glow}><BlurMask blur={9} style="normal" /></Circle>
       {layer(1, A, 0.55)}
       {layer(0.78, B, 0.55)}
       {layer(0.5, C, 0.7)}
@@ -121,35 +124,47 @@ export function HearthIcon({ size }: { size: number }) {
 }
 
 // Rows of pines in the background, each in its own layer and moving left, and a train seen from the side in front.
-function pines(spacing: number, height: number, base: number) {
+// Every row repeats after 24 (the width of the icon), so it can go round without a jump.
+function pines(spacing: number, phase: number, height: number, base: number) {
   let d = '';
-  for (let x = spacing / 2; x < 48 + spacing; x += spacing) {
+  for (let x = phase - spacing; x < 48 + spacing; x += spacing) {
     d += `M ${x - height * 0.3} ${base} L ${x} ${base - height} L ${x + height * 0.3} ${base} Z `;
   }
   return d;
 }
 const ROWS = [
-  { d: pines(4.4, 6, 16.5), color: B, opacity: 0.4, speed: 1.2 },
-  { d: pines(5.6, 8.5, 17.5), color: A, opacity: 0.5, speed: 2.6 },
-  { d: pines(7, 11, 18.5), color: C, opacity: 0.55, speed: 4.6 },
+  { d: pines(4, 1, 6, 16.5), color: B, opacity: 0.45, speed: 1.2 },
+  { d: pines(6, 2, 8.5, 17.5), color: A, opacity: 0.55, speed: 2.6 },
+  { d: pines(8, 3, 11, 18.5), color: C, opacity: 0.6, speed: 4.6 },
 ];
 const TRAIN = 'M2 12.8 Q2 11.6 3.2 11.6 H6 V9.8 H8.4 V11.6 H20.8 Q22 11.6 22 12.8 V18 H2 Z '
   + `${circle(5.2, 19, 1.4)} ${circle(9.4, 19, 1.4)} ${circle(14.8, 19, 1.4)} ${circle(18.8, 19, 1.4)}`;
 
 function Row({ d, color, opacity, speed, t }: (typeof ROWS)[number] & { t: ReturnType<typeof useClock> }) {
   const slide = useDerivedValue(() => [{ translateX: -((t.value * speed) % 24) }]);
-  return <Group transform={slide}><Path path={d} color={color} opacity={opacity} blendMode="screen" /></Group>;
+  return (
+    <Group transform={slide}>
+      <Path path={d} color={color} opacity={opacity} blendMode="screen"><BlurMask blur={0.7} style="normal" /></Path>
+    </Group>
+  );
 }
 
 export function TrainIcon({ size }: { size: number }) {
   const t = useClock();
   return (
     <IconCanvas size={size}>
-      <Group clip={rrect(rect(1, 3, 22, 18), 4, 4)}>
+      {/* the trees fade out on the left and in on the right: a gradient cuts them away */}
+      <Group layer>
         {ROWS.map((r, i) => <Row key={i} {...r} t={t} />)}
+        <Rect x={0} y={0} width={24} height={24} blendMode="dstIn">
+          <LinearGradient start={vec(0, 0)} end={vec(24, 0)} colors={['rgba(0,0,0,0)', '#000', '#000', 'rgba(0,0,0,0)']} positions={[0, 0.3, 0.7, 1]} />
+        </Rect>
       </Group>
-      <Flat d={TRAIN} />
-      {[8.2, 12.4, 16.6].map((x) => <Path key={x} path={`M ${x} 13 h2.4 v2.6 h-2.4 Z`} color="#e4fffa" opacity={0.75} />)}
+      <Group>
+        <Blur blur={0.3} />
+        <Flat d={TRAIN} />
+        {[8.2, 12.4, 16.6].map((x) => <Path key={x} path={`M ${x} 13 h2.4 v2.6 h-2.4 Z`} color="#e4fffa" opacity={0.75} />)}
+      </Group>
       <Path path="M1 20.6 H23" color={C} style="stroke" strokeWidth={0.5} opacity={0.5} />
     </IconCanvas>
   );
