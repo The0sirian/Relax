@@ -1,3 +1,1 @@
-﻿rain.mp3, thunder1-3.mp3: BigSoundBank.com (Joseph Sardin), CC0. Sound ids 1289, 2718, 3113, 3115.
-
 storms/: own recordings.
