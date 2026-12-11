@@ -43,10 +43,11 @@ export function BodyArt({ width, height, lit, flat }: { width: number; height: n
 
 // ---- Aurora: drifting ribbons that bend towards a finger at (fx, fy), far away when there is none.
 export const RIBBONS = [
-  { color: '#24dfb2', level: 0.26, tall: 90, pace: 0.23 },
-  { color: '#5a7bff', level: 0.34, tall: 70, pace: -0.17 },
-  { color: '#a455e8', level: 0.42, tall: 80, pace: 0.13 },
-  { color: '#43f08a', level: 0.2, tall: 50, pace: -0.29 },
+  { color: '#24dfb2', level: 0.2, tall: 110, pace: 0.23 },
+  { color: '#5a7bff', level: 0.34, tall: 90, pace: -0.17 },
+  { color: '#a455e8', level: 0.48, tall: 100, pace: 0.13 },
+  { color: '#43f08a', level: 0.62, tall: 85, pace: -0.29 },
+  { color: '#5a7bff', level: 0.76, tall: 95, pace: 0.19 },
 ];
 
 function Ribbon({ t, fx, fy, i, width, height }: {
@@ -78,7 +79,7 @@ export function AuroraArt({ t, fx, fy, width, height, flat }: {
   return (
     <Wrap flat={flat} width={width} height={height}>
       {Array.from({ length: 40 }, (_, i) => (
-        <Circle key={i} cx={(i * 97.3) % width} cy={(i * 53.9) % (height * 0.55)} r={i % 3 ? 0.8 : 1.4} color="#ffffff" opacity={0.5} />
+        <Circle key={i} cx={(i * 97.3) % width} cy={(i * 53.9) % (height * 0.95)} r={i % 3 ? 0.8 : 1.4} color="#ffffff" opacity={0.5} />
       ))}
       {RIBBONS.map((_, i) => <Ribbon key={i} t={t} fx={fx} fy={fy} i={i} width={width} height={height} />)}
     </Wrap>
