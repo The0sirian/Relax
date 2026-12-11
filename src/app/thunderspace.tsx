@@ -166,7 +166,8 @@ export default function Thunderspace() {
             <Text style={[s.value, { marginTop: 10 }]}>Light delay: auto {set.trim < 0 ? '' : '+'}{set.trim.toFixed(1)} s</Text>
             <Slider style={s.slider} minimumValue={-2} maximumValue={3} step={0.1} value={set.trim}
               minimumTrackTintColor={MINT} maximumTrackTintColor="#2c2c2e" thumbTintColor="#f5f5f7"
-              onValueChange={(v) => { const trim = Math.round(v * 10) / 10; if (trim !== set.trim) change({ trim }); }} />
+              onValueChange={(v) => { setSet({ ...set, trim: Math.round(v * 10) / 10 }); if (playing) wake(); }}
+              onSlidingComplete={(v) => change({ trim: Math.round(v * 10) / 10 })} />
           </>
         )}
         <View style={s.buttons}>

@@ -20,12 +20,15 @@ public class RelaxAudioModule: Module {
 /// like the other round buttons when they are on.
 class RoutePickerView: ExpoView {
   private let picker = AVRoutePickerView()
+  // our own circle: React Native manages the root view's background and corners itself
+  private let circle = UIView()
   private let mint = UIColor(red: 0.14, green: 0.87, blue: 0.70, alpha: 1)
   private var routeObserver: NSObjectProtocol?
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
-    clipsToBounds = true
+    circle.isUserInteractionEnabled = false
+    addSubview(circle)
     addSubview(picker)
     routeObserver = NotificationCenter.default.addObserver(
       forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main
@@ -39,14 +42,15 @@ class RoutePickerView: ExpoView {
 
   private func showRoute() {
     let on = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .airPlay }
-    backgroundColor = on ? mint : .clear
+    circle.backgroundColor = on ? mint : .clear
     picker.tintColor = on ? .black : UIColor(white: 0.56, alpha: 1)
     picker.activeTintColor = on ? .black : mint
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    layer.cornerRadius = bounds.height / 2
+    circle.frame = bounds
+    circle.layer.cornerRadius = bounds.height / 2
     picker.frame = bounds.insetBy(dx: 8, dy: 8)
   }
 }
