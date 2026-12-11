@@ -13,6 +13,12 @@ export default function RootLayout() {
         <Stack.Screen name="thunderspace" options={seeThrough} />
         <Stack.Screen name="hearth" options={seeThrough} />
         <Stack.Screen name="train" options={seeThrough} />
+        <Stack.Screen name="scan" options={seeThrough} />
+        <Stack.Screen name="tides" options={seeThrough} />
+        <Stack.Screen name="aurora" options={seeThrough} />
+        <Stack.Screen name="unload" options={seeThrough} />
+        <Stack.Screen name="focus" options={seeThrough} />
+        <Stack.Screen name="ripples" options={seeThrough} />
       </Stack>
     </>
   );

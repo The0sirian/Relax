@@ -8,6 +8,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { UnloadArt } from '@/scenes';
+import { useClock } from '@/shell/hooks';
 import { MINT } from '@/shell/ui';
 import { TopBar } from '@/TopBar';
 
@@ -35,6 +37,7 @@ export default function Unload() {
   const [text, setText] = useState('');
   const [phase, setPhase] = useState<'write' | 'going' | 'gone' | 'breathe'>('write');
   const [breath, setBreath] = useState('');
+  const clock = useClock();
   const fly = useSharedValue(0);
   const ring = useSharedValue(0.4);
 
@@ -77,6 +80,7 @@ export default function Unload() {
 
   return (
     <Pressable style={s.screen} onPress={Keyboard.dismiss} accessible={false}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none"><UnloadArt t={clock} width={width} height={height} /></View>
       <View style={[s.top, { top: insets.top }]}><TopBar onHome={() => router.back()} app="none" /></View>
       <View style={[s.body, { paddingTop: insets.top + 80 }]}>
         {(phase === 'write' || phase === 'going') && (

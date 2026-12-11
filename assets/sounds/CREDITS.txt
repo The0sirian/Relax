@@ -3,5 +3,5 @@ storms/: own recordings.
 hearth.m4a: "Campfire sound ambience" by Glaneur de sons, CC BY 3.0, Wikimedia Commons. Looped and levelled.
 waves.m4a, waves.json: "Manha fria no mar" by Felipe Ruiz P., CC BY-SA 4.0, Wikimedia Commons. Shortened, looped.
 rain.m4a: BigSoundBank.com (Joseph Sardin), CC0, sound id 1289.
-train.m4a, brake.m4a, whistle.m4a, steam.m4a, steambrake.m4a, steamwhistle.m4a, aurora.m4a, note0-5.m4a: made for this app (synthesised).
+train.m4a, whistle.m4a, steam.m4a, steamsteamwhistle.m4a, aurora.m4a, note0-5.m4a: made for this app (synthesised).
 chime.wav: made for this app, scripts/make-chime.mjs.

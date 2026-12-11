@@ -7,6 +7,7 @@ import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useLamps } from '@/shell/hooks';
+import { RippleRings } from '@/scenes';
 import { LampButton } from '@/shell/ui';
 import { ping, playInSilentMode } from '@/sound';
 import { TopBar } from '@/TopBar';
@@ -74,6 +75,7 @@ export default function Ripples() {
     <View style={s.screen}>
       <View style={StyleSheet.absoluteFill} onTouchStart={touch}>
         <Canvas style={{ width, height }}>
+          <RippleRings width={width} height={height} />
           {drops.map((d) => <Ring key={d.id} x={d.x} y={d.y} color={NOTES[d.note].color} />)}
         </Canvas>
       </View>

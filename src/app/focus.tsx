@@ -1,10 +1,10 @@
-import { BlurMask, Canvas, Path, Skia } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { clock, focusAt } from '@/focus';
+import { FocusArt, focusRing } from '@/scenes';
 import { useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
 import { MINT, Pills, Round, Screen } from '@/shell/ui';
@@ -61,18 +61,11 @@ export default function Focus() {
     return () => clearTimeout(again);
   }, [running, on, working, set]);
 
-  const r = width * 0.34;
-  const cx = width / 2, cy = height * 0.34;
-  const ring = Skia.PathBuilder.Make().addArc({ x: cx - r, y: cy - r, width: r * 2, height: r * 2 }, -90, 359.9).detach();
+  const { cy } = focusRing(width, height);
   const color = working ? MINT : WARM;
   const art = (
     <>
-      <Canvas style={{ width, height }}>
-        <Path path={ring} color="#1c1c1e" style="stroke" strokeWidth={14} />
-        <Path path={ring} color={color} style="stroke" strokeWidth={14} strokeCap="round" end={fill}>
-          <BlurMask blur={5} style="solid" />
-        </Path>
-      </Canvas>
+      <FocusArt fill={fill} color={color} width={width} height={height} />
       <View style={[s.time, { top: cy - 44, width }]}>
         <Text style={s.digits}>{clock(shown.left)}</Text>
         <Text style={s.label}>{working ? 'Work' : 'Rest'}</Text>

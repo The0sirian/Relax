@@ -108,7 +108,7 @@ export default function Lights() {
             options={[{ value: 'modern', label: 'Modern' }, { value: 'steam', label: 'Steam' }]} />
         </View>
       )}
-      {app === 'train' && <Text style={s.note}>The station arrives from the right, and the lamps light up in the order you switch them on: 1 is the one the train reaches first, so pick from right to left.</Text>}
+      {app === 'train' && <Text style={s.note}>Each lamp post that passes the window lights the next lamp, in the order you switch them on. The posts come from the right, so start with the lamp on the right.</Text>}
       {!!note && <Text style={s.note}>{note}</Text>}
       {rooms.map((room) => {
         const inRoom = lights.filter((l) => l.room === room);

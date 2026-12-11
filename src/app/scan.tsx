@@ -1,31 +1,14 @@
-import { BlurMask, Canvas, Circle, Group, RoundedRect } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import * as Speech from 'expo-speech';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
+import { BodyArt } from '@/scenes';
 import { SCAN, scanBright, scanStep } from '@/scan';
 import { useLamps } from '@/shell/hooks';
 import { usePrefs } from '@/shell/prefs';
 import { Pills, Round, Screen } from '@/shell/ui';
 import { playInSilentMode } from '@/sound';
-
-// A simple body on a 100 x 220 grid. Circles are [x, y, r]; boxes are [x, y, width, height].
-const BODY: Record<string, number[][]> = {
-  crown: [[50, 8, 8]],
-  face: [[50, 21, 13]],
-  neck: [[45, 35, 10, 9]],
-  shoulders: [[26, 44, 48, 12]],
-  chest: [[33, 57, 34, 27]],
-  belly: [[35, 85, 30, 25]],
-  hips: [[34, 111, 32, 16]],
-  arms: [[18, 47, 10, 62], [72, 47, 10, 62]],
-  hands: [[23, 116, 6], [77, 116, 6]],
-  thighs: [[35, 128, 13, 34], [52, 128, 13, 34]],
-  knees: [[41.5, 167, 6.5], [58.5, 167, 6.5]],
-  shins: [[36, 174, 11, 34], [53, 174, 11, 34]],
-  feet: [[31, 209, 17, 8], [52, 209, 17, 8]],
-};
 
 export default function BodyScan() {
   const { width, height } = useWindowDimensions();
@@ -69,26 +52,7 @@ export default function BodyScan() {
     return () => clearTimeout(again);
   }, [running, on, step, set]);
 
-  const k = Math.min(width / 130, (height * 0.46) / 222);
-  const ox = width / 2 - 50 * k, oy = height * 0.13;
-  const shape = (p: number[], key: string, color: string) => p.length === 3
-    ? <Circle key={key} cx={ox + p[0] * k} cy={oy + p[1] * k} r={p[2] * k} color={color} />
-    : <RoundedRect key={key} x={ox + p[0] * k} y={oy + p[1] * k} width={p[2] * k} height={p[3] * k} r={5 * k} color={color} />;
-  const lit = SCAN[step].spot;
-  const art = (
-    <Canvas style={{ width, height }}>
-      {Object.entries(BODY).flatMap(([name, shapes]) => shapes.map((p, i) => shape(p, name + i, '#15231f')))}
-      {running && (
-        <>
-          <Group opacity={0.8}>
-            <BlurMask blur={14} style="normal" />
-            {BODY[lit].map((p, i) => shape(p, `glow${i}`, '#24dfb2'))}
-          </Group>
-          {BODY[lit].map((p, i) => shape(p, `lit${i}`, '#9ff2da'))}
-        </>
-      )}
-    </Canvas>
-  );
+  const art = <BodyArt width={width} height={height} lit={running ? SCAN[step].spot : undefined} />;
 
   return (
     <Screen title="Body Scan" hint={running ? SCAN[step].name : 'Lie down and touch the body to begin'} art={art}

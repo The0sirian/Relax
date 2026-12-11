@@ -43,43 +43,28 @@ const STARS = Array.from({ length: 110 }, (_, i) => {
   return { x: a - Math.floor(a), y: b - Math.floor(b), r: 0.6 + ((i * 7) % 5) * 0.3, g: i % 3 };
 });
 
-// How far the station is off to the side when it is not there: 1.1 times as fast as the nearest trees while
-// they slow down (320 px/s at full speed, over the 9 s of braking, so 320 * 9 / 3 px), so it moves a little faster than they do.
-export const STATION_TRAVEL = 1.1 * 320 * 3;
+// One lamp post passes every 5 s, a little faster than the nearest trees (320 px/s at full speed): a post every 1.1 * 320 * 5 px.
+export const POST_FACTOR = 1.1;
+export const POST_GAP = 1.1 * 320 * 5;
 export const TRAIN_SOFT = 2.5; // how soft the scene is when it is not a tile
 
-// A small cosy village station: brick, a gabled roof with a chimney and a clock, a lit door and windows, gas lamps, a platform.
-// It slides in from the right as `station` goes 0 to 1, and out to the left as it goes on to 2.
-function Station({ station, width, height }: { station: SharedValue<number>; width: number; height: number }) {
-  const slide = useDerivedValue(() => [{ translateX: STATION_TRAVEL * (1 - station.value) }]);
-  const w = width * 0.56, x0 = (width - w) / 2, h = height * 0.13, floor = height * 0.9, top = floor - h;
-  const apex = top - height * 0.05;
+function Post({ pos, width, height }: { pos: SharedValue<number>; width: number; height: number }) {
+  const slide = useDerivedValue(() => [{ translateX: width + 40 - ((pos.value * POST_FACTOR) % POST_GAP) }]);
+  const top = height * 0.55, ground = height * 0.96;
   return (
     <Group transform={slide}>
       <Blur blur={1.5} />
-      <Rect x={-width * 0.2} y={floor} width={width * 1.4} height={height * 0.2} color="#101018" />
-      <Rect x={x0} y={top} width={w} height={h} color="#21161a" />
-      <Path path={`M ${x0 - 12} ${top + 2} L ${x0 + w / 2} ${apex} L ${x0 + w + 12} ${top + 2} Z`} color="#140b0f" />
-      <Rect x={x0 + w * 0.16} y={apex + height * 0.004} width={13} height={height * 0.045} color="#140b0f" />
-      <Circle cx={x0 + w / 2} cy={top - height * 0.018} r={6} color="#ffe2b0" opacity={0.9} />
-      <Rect x={x0 - 8} y={top + h * 0.16} width={w + 16} height={5} color="#140b0f" />
-      <Rect x={x0 + w * 0.12} y={top + h * 0.3} width={w * 0.17} height={h * 0.36} color="#ffc987" opacity={0.85} />
-      <Rect x={x0 + w * 0.71} y={top + h * 0.3} width={w * 0.17} height={h * 0.36} color="#ffc987" opacity={0.85} />
-      <Rect x={x0 + w * 0.42} y={top + h * 0.4} width={w * 0.16} height={h * 0.6} color="#ffb464" opacity={0.9} />
-      <Circle cx={x0 + w / 2} cy={top + h * 0.7} r={w * 0.22} color="#ffc987" opacity={0.18}><BlurMask blur={16} style="normal" /></Circle>
-      {[x0 - 26, x0 + w + 26].map((x) => (
-        <Group key={x}>
-          <Rect x={x - 1.5} y={floor - height * 0.1} width={3} height={height * 0.1} color="#2a2a30" />
-          <Circle cx={x} cy={floor - height * 0.1} r={11} color="#ffc987"><BlurMask blur={12} style="normal" /></Circle>
-        </Group>
-      ))}
+      <Rect x={-2} y={top} width={4} height={ground - top} color="#0b0d14" />
+      <Rect x={-9} y={top - 6} width={18} height={8} color="#0b0d14" />
+      <Circle cx={0} cy={top + 6} r={7} color="#ffd9a0" />
+      <Circle cx={0} cy={top + 6} r={40} color="#ffc987" opacity={0.35}><BlurMask blur={30} style="normal" /></Circle>
     </Group>
   );
 }
 
-// The night outside the train, full screen: stars, moon, three rows of trees, and the station when it stands in one.
-export function TrainArt({ t, speed, pos, station, blur, width, height }: {
-  t: SharedValue<number>; speed: SharedValue<number>; pos: SharedValue<number>; station: SharedValue<number>; blur: SharedValue<number>;
+// The night outside the train, full screen: stars, moon, three rows of trees, and lamp posts going by.
+export function TrainArt({ t, speed, pos, blur, width, height }: {
+  t: SharedValue<number>; speed: SharedValue<number>; pos: SharedValue<number>; blur: SharedValue<number>;
   width: number; height: number;
 }) {
   const paths = useMemo(() => LAYERS.map((l, i) => row(l, width, height, 7 + i * 13)), [width, height]);
@@ -107,7 +92,7 @@ export function TrainArt({ t, speed, pos, station, blur, width, height }: {
       <Group transform={sway}>
         <Blur blur={blur} />
         {LAYERS.map((l, i) => <Row key={i} d={paths[i]} color={l.color} factor={l.speed} pos={pos} w={width} />)}
-        <Station station={station} width={width} height={height} />
+        <Post pos={pos} width={width} height={height} />
       </Group>
     </Canvas>
   );
