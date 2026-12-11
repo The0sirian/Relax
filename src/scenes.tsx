@@ -9,23 +9,23 @@ import { type SharedValue, useDerivedValue } from 'react-native-reanimated';
 // ---- Body Scan: the standing person of the start screen icon (24 x 24 grid), with a glowing dot on the part to relax.
 // Each spot is a list of [x, y] dots on that grid.
 export const BODY: Record<string, number[][]> = {
-  crown: [[12, 1.3]],
-  face: [[12, 2.1]],
-  neck: [[12, 3.7]],
-  shoulders: [[14.2, 5.2], [9.8, 5.2]],
-  chest: [[12, 7]],
-  belly: [[12, 10]],
-  hips: [[12, 12.8]],
-  arms: [[15.3, 9.2], [8.7, 9.2]],
-  hands: [[16.6, 12.9], [7.4, 12.9]],
-  thighs: [[13.2, 15.5], [10.8, 15.5]],
-  knees: [[13.1, 17.5], [10.9, 17.5]],
-  shins: [[13.3, 19.8], [10.7, 19.8]],
-  feet: [[13.4, 22.3], [10.6, 22.3]],
+  crown: [[12, 1.5]],
+  face: [[12, 2.4]],
+  neck: [[12, 4.2]],
+  shoulders: [[14.6, 5.5], [9.4, 5.5]],
+  chest: [[12, 7.4]],
+  belly: [[12, 10.3]],
+  hips: [[12, 12.9]],
+  arms: [[15.2, 9.9], [8.8, 9.9]],
+  hands: [[16.5, 12.9], [7.5, 12.9]],
+  thighs: [[13.5, 15.7], [10.6, 15.7]],
+  knees: [[13.4, 18.3], [10.6, 18.3]],
+  shins: [[13.4, 20.4], [10.6, 20.4]],
+  feet: [[13.4, 22.7], [10.6, 22.7]],
 };
 
 export function BodyArt({ width, height, lit, flat }: { width: number; height: number; lit?: string; flat?: boolean }) {
-  const k = Math.min(width / 16, (height * 0.5) / 24);
+  const k = Math.min(width / 16, (height * 0.5) / 24.4);
   return (
     <Wrap flat={flat} width={width} height={height}>
       <Group transform={[{ translateX: width / 2 - 12 * k }, { translateY: height * 0.13 }, { scale: k }]}>
