@@ -1,5 +1,5 @@
 import Slider from '@react-native-community/slider';
-import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import { type AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { Accelerometer } from 'expo-sensors';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -24,6 +24,34 @@ const HITS_MS = [800, 1350, 1200];
 
 const between = (a: number, b: number) => a + Math.random() * (b - a);
 
+// The players live as long as the app, so the sound can still fade out after leaving the screen.
+const loadPlayers = () => ({
+  rain: createAudioPlayer(require('../../assets/sounds/rain.mp3')),
+  clap1: createAudioPlayer(require('../../assets/sounds/thunder1.mp3')),
+  clap2: createAudioPlayer(require('../../assets/sounds/thunder2.mp3')),
+  clap3: createAudioPlayer(require('../../assets/sounds/thunder3.mp3')),
+  stormA: createAudioPlayer(require('../../assets/sounds/storm.m4a')),
+  stormB: createAudioPlayer(require('../../assets/sounds/storm.m4a')),
+});
+let loaded: ReturnType<typeof loadPlayers> | undefined;
+
+const FADE_IN_MS = 3000;
+const FADE_OUT_MS = 2000;
+// Calls `step` with 0..1 over `ms`.
+function ramp(ms: number, step: (x: number) => void, done?: () => void) {
+  const start = Date.now();
+  const timer = setInterval(() => {
+    const x = Math.min((Date.now() - start) / ms, 1);
+    step(x);
+    if (x < 1) return;
+    clearInterval(timer);
+    done?.();
+  }, 50);
+  return timer;
+}
+const setVolume = (player: AudioPlayer, volume: number) => Object.assign(player, { volume });
+let fadingOut: ReturnType<typeof setInterval> | undefined;
+
 export default function Thunderspace() {
   const { width, height } = useWindowDimensions();
   // Same place and size as on the start screen, which draws the bolt.
@@ -37,13 +65,7 @@ export default function Thunderspace() {
   const white = useSharedValue(0); // the phone screen's own lightning
   const whiteStyle = useAnimatedStyle(() => ({ opacity: white.value }));
 
-  // shortcut: the recording is not made as a loop, crossfade two players if the seam is audible
-  const rain = useAudioPlayer(require('../../assets/sounds/rain.mp3'));
-  const clap1 = useAudioPlayer(require('../../assets/sounds/thunder1.mp3'));
-  const clap2 = useAudioPlayer(require('../../assets/sounds/thunder2.mp3'));
-  const clap3 = useAudioPlayer(require('../../assets/sounds/thunder3.mp3'));
-  const stormA = useAudioPlayer(require('../../assets/sounds/storm.m4a'));
-  const stormB = useAudioPlayer(require('../../assets/sounds/storm.m4a'));
+  const [{ rain, clap1, clap2, clap3, stormA, stormB }] = useState(() => (loaded ??= loadPlayers()));
 
   const nearEnd = useRef(false); // testing: start the storm just before it loops
 
@@ -52,6 +74,10 @@ export default function Thunderspace() {
     setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
     live.set(withTiming(1, { duration: 600 }));
     const claps = [clap1, clap2, clap3];
+    const all = [rain, stormA, stormB, ...claps];
+    clearInterval(fadingOut); // started again while the last session was still fading
+    all.forEach((p) => p.pause());
+    let master = 0; // the fade in; every volume is multiplied by it
     let stopped = false;
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const later = (ms: number, fn: () => void) => {
@@ -85,7 +111,7 @@ export default function Thunderspace() {
       const volume = between(0.5, 1); // near and far
       const when = timing(volume, HITS_MS[n]);
       later(when.sound, () => {
-        Object.assign(claps[n], { volume: 0.4 + 0.6 * volume }); // far ones must still be heard over the rain
+        setVolume(claps[n], (0.4 + 0.6 * volume) * master); // far ones must still be heard over the rain
         // A finished clip sits at its end: play only once it has rewound, or nothing is heard.
         claps[n].seekTo(0).then(() => { if (!stopped) claps[n].play(); }, () => {});
       });
@@ -104,18 +130,18 @@ export default function Thunderspace() {
       const at = current.currentTime;
       if (!fading && at >= period) {
         fading = true;
-        Object.assign(next, { volume: 0 });
+        setVolume(next, 0);
         const incoming = next;
         incoming.seekTo(0).then(() => { if (!stopped) incoming.play(); }, () => {});
       }
       if (fading) {
         const v = crossfade((at - period) / FADE);
-        Object.assign(current, { volume: v.out });
-        Object.assign(next, { volume: v.in });
+        setVolume(current, v.out * master);
+        setVolume(next, v.in * master);
         // the old one is done: swap them
         if (at >= length - 0.15) {
           current.pause();
-          Object.assign(next, { volume: 1 });
+          setVolume(next, master);
           [current, next] = [next, current];
           round++;
           fading = false;
@@ -130,8 +156,9 @@ export default function Thunderspace() {
     };
 
     let ticker: ReturnType<typeof setInterval> | undefined;
+    let fadingIn: ReturnType<typeof setInterval> | undefined;
     if (setRef.current.storm) {
-      Object.assign(stormA, { volume: 1 });
+      setVolume(stormA, 0);
       // follow only once it has rewound: the old position would fire every clap before it at once
       const from = nearEnd.current ? Math.max(0, stormA.duration - FADE - 15) || 0 : 0;
       nearEnd.current = false;
@@ -139,28 +166,29 @@ export default function Thunderspace() {
       stormA.seekTo(from).then(() => {
         if (stopped) return;
         stormA.play();
+        fadingIn = ramp(FADE_IN_MS, (x) => { master = x; if (!fading) setVolume(current, x); });
         ticker = setInterval(follow, 100);
       }, () => {});
     } else {
-      Object.assign(rain, { loop: true });
+      Object.assign(rain, { loop: true, volume: 0 });
       rain.play();
+      fadingIn = ramp(FADE_IN_MS, (x) => { master = x; setVolume(rain, x); });
       later(between(2000, 5000), thunder);
     }
 
     return () => {
       stopped = true;
       clearInterval(ticker);
+      clearInterval(fadingIn);
       timers.forEach(clearTimeout);
       live.set(withTiming(0, { duration: 600 }));
       strike.set(0);
       white.set(0);
       const now = setRef.current;
       if (now.url && now.token) settle(now).catch(() => {});
-      try {
-        [rain, stormA, stormB, ...claps].forEach((p) => p.pause());
-      } catch {
-        // leaving the screen may release the players before this runs
-      }
+      const from = all.map((p) => p.volume);
+      fadingOut = ramp(FADE_OUT_MS, (x) => all.forEach((p, i) => setVolume(p, from[i] * (1 - x))),
+        () => all.forEach((p) => p.pause()));
     };
   }, [playing, set.storm, rain, stormA, stormB, clap1, clap2, clap3, white]);
 
