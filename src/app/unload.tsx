@@ -125,7 +125,7 @@ export default function Unload() {
           {phase === 'write' && <View style={s.middle} pointerEvents="box-none">
             {/* the return key lets it go; the input itself is see-through, only its caret shows */}
             <TextInput style={[s.said, { color: 'transparent' }]} value={text} onChangeText={setText}
-              multiline submitBehavior="submit" returnKeyType="done" onSubmitEditing={release} selectionColor={MINT}
+              multiline submitBehavior="submit" returnKeyType="done" onSubmitEditing={release} caretHidden selectionColor="transparent"
               placeholder="Write it here" placeholderTextColor="#55555a" keyboardAppearance="dark" accessibilityLabel="Your worry" />
           </View>}
           {/* invisible: it only tells where the lines of the centred text are */}
