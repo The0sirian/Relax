@@ -8,6 +8,7 @@ export type SessionEvent =
   | { t: number; kind: 'end' };
 
 const MIN_GAP = 5; // ms; taps closer than this are merged
+export const DOUBLE_MS = 150; // a quick second tap after a breath: stop, a pause follows
 
 export function buildTimeline(type: BreathType, bpm: number, minutes: number) {
   const p = phasesOf(type, bpm);
@@ -31,10 +32,12 @@ export function buildTimeline(type: BreathType, bpm: number, minutes: number) {
       ['out', p.outMs, outTaps],
       ['holdOut', p.holdOutMs, []],
     ];
-    for (const [phase, len, taps] of steps) {
+    for (const [i, [phase, len, taps]] of steps.entries()) {
       if (len > 0) {
         events.push({ t, kind: 'phase', phase });
         taps.forEach((o) => tap(t + o));
+        const next = steps[i + 1];
+        if (taps.length && next && next[1] > DOUBLE_MS) tap(t + len + DOUBLE_MS);
       }
       t += len;
     }
