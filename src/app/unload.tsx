@@ -80,7 +80,7 @@ export default function Unload() {
       const baseline = l.y + (l.height - l.ascender - Math.abs(l.descender)) / 2 + l.ascender; // the text sits in the middle of the line box
       let x = l.x;
       [...line].forEach((ch, i) => {
-        if (ch.trim()) {
+        if (/[^\s\u200b-\u200d\ufeff]/.test(ch)) {
           letters.push({
             ch, x, y: baseline, dir: Math.max(-1, Math.min(1, (x - mid) / half)),
             delay: 0.55 * (0.3 * (li / lines.length) + 0.3 * ((x - l.x) / wide) + 0.4 * Math.random()),
@@ -132,7 +132,7 @@ export default function Unload() {
           )}
           {/* invisible: it only tells where the lines of the centred text are */}
           <View style={s.middle} pointerEvents="none">
-            <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={measure}>{text}</Text>
+            <Text style={[s.said, { opacity: 0 }]} onLayout={(e) => setWhere(e.nativeEvent.layout)} onTextLayout={(e) => (text ? measure(e) : setGlyphs([]))}>{text}</Text>
           </View>
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
             {where && Array.from({ length: BUCKETS }, (_, b) => (
