@@ -24,13 +24,12 @@
   <audio id="player" controls></audio>
   <div id="scroll"><canvas id="wave"></canvas><div id="wide"></div></div>
   <div class="row">
-    <label>Sensitivity <input id="sens" type="range" min="1" max="20" value="13"></label>
     <b id="count"></b>
     <button id="add">Add clap here (A)</button>
     <button id="undo">Undo my changes</button>
     <button id="save">Export</button>
   </div>
-  <p id="keys">Click the picture to jump there. N = next clap, P = previous, D = delete the clap being played, space = play or pause.</p>
+  <p id="keys">Drag the red line: what rises above it counts as thunder (up and down arrows move it too). Click the picture to jump there. N = next clap, P = previous, D = delete the clap being played, space = play or pause.</p>
   <table id="list"></table>
 </div>
 
@@ -39,7 +38,7 @@
 const STEP = 0.1; // seconds per loudness value
 
 // Loudness in dB of the low rumble, one value per STEP. Rain is mostly higher than `cut`.
-function rumble(samples, rate, cut = 150) {
+function rumble(samples, rate, cut = 250) {
   const w = 2 * Math.PI * cut / rate, a = Math.sin(w) / Math.SQRT2, c = Math.cos(w);
   const b0 = (1 - c) / 2 / (1 + a), b1 = (1 - c) / (1 + a), a1 = -2 * c / (1 + a), a2 = (1 - a) / (1 + a);
   const s = [[0, 0], [0, 0]]; // two filters in a row, for a steeper cut
@@ -73,37 +72,56 @@ function above(db) {
   return out;
 }
 
-// A clap is at least half a second above `limit` dB; it ends after 2 s back under half of that.
-function claps(ex, limit) {
+// Half a second of smoothing, so a flutter counts as one thing.
+function smooth(v) {
+  return v.map((_, i) => {
+    let sum = 0;
+    for (let k = i - 2; k <= i + 2; k++) sum += v[Math.min(Math.max(k, 0), v.length - 1)];
+    return sum / 5;
+  });
+}
+
+// A stroke starts where the sound rises above `line` dB (for 0.3 s or more). A long rumble gives another one
+// when it dips (4 dB below its peak, or under the line) and rises again, at least 7 s after the last.
+function claps(ex, line) {
   const found = [];
+  let last = null, armed = true;
   for (let i = 0; i < ex.length; i++) {
-    if (ex[i] <= limit) continue;
-    let j = i, quiet = 0, loud = 0, peak = 0;
-    for (; j < ex.length && quiet < 20; j++) {
-      quiet = ex[j] < limit / 2 ? quiet + 1 : 0;
-      if (ex[j] > limit) loud++;
-      if (ex[j] > peak) peak = ex[j];
+    const v = ex[i];
+    if (!armed) {
+      last.peak = Math.max(last.peak, v);
+      if (v < Math.max(line, last.peak - 4)) armed = true;
     }
-    let start = i; // the light should come at the first rise, not where it passes the limit
-    while (start > 0 && i - start < 20 && ex[start - 1] > limit / 2) start--;
-    if (loud >= 5) found.push({ t: +(start * STEP).toFixed(1), end: +((j - quiet) * STEP).toFixed(1), peak });
-    i = j;
+    if (last && !last.done) {
+      if (v > line / 2) last.end = +((i + 1) * STEP).toFixed(1);
+      else if (armed) last.done = true;
+    }
+    if (!armed || !(ex[i] > line && ex[i + 1] > line && ex[i + 2] > line)) continue;
+    if (last && i * STEP - last.rose < 7) continue;
+    let start = i; // the light should come at the first rise, not where it passes the line
+    while (start > 0 && i - start < 20 && ex[start - 1] > line / 2 && ex[start - 1] < ex[start]) start--;
+    const t = +(start * STEP).toFixed(1);
+    if (last) last.end = Math.min(last.end, t);
+    last = { t, end: +((i + 3) * STEP).toFixed(1), peak: v, rose: i * STEP };
+    found.push(last);
+    armed = false;
   }
-  return found;
+  return found.map(({ t, end, peak }) => ({ t, end, peak }));
 }
 </script>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const PX = 6; // pixels per second in the picture
+const DB = 9; // pixels per dB
+let line = 5, dragging = false;
 let ex, name = '', duration = 0, found = [], edits = { added: [], removed: [] };
 
-const limit = () => 21 - $('sens').value;
 const time = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-const keep = () => { try { localStorage.setItem(name, JSON.stringify({ ...edits, sens: $('sens').value })); } catch {} };
+const keep = () => { try { localStorage.setItem(name, JSON.stringify({ ...edits, line })); } catch {} };
 
 function refresh() {
-  const auto = claps(ex, limit()).filter((c) => !edits.removed.some((r) => r >= c.t - 2 && r <= c.end));
+  const auto = claps(ex, line).filter((c) => !edits.removed.some((r) => r >= c.t - 2 && r <= c.end));
   found = auto.concat(edits.added).sort((a, b) => a.t - b.t);
   $('count').textContent = `${found.length} claps`;
   $('list').replaceChildren(...found.map((c, i) => {
@@ -131,8 +149,10 @@ function draw() {
   g.fillStyle = '#8e8e93';
   for (let px = 0; px < w; px++) {
     const i = Math.floor((left + px / PX) / STEP);
-    if (i < ex.length) g.fillRect(px, h - 18, 1, -Math.max(1, ex[i]) * 7);
+    if (i < ex.length) g.fillRect(px, h - 18, 1, -Math.max(1, ex[i] * DB));
   }
+  g.fillStyle = '#ff453a';
+  g.fillRect(0, h - 18 - line * DB, w, 2);
   g.fillStyle = '#24dfb2';
   for (const c of found) g.fillRect(x(c.t), 0, 2, h);
   g.fillStyle = '#f5f5f7';
@@ -170,7 +190,7 @@ $('file').onchange = async () => {
     const audio = await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await file.arrayBuffer());
     const mono = audio.getChannelData(0);
     for (let c = 1; c < audio.numberOfChannels; c++) audio.getChannelData(c).forEach((v, i) => { mono[i] = (mono[i] + v) / 2; });
-    ex = above(rumble(mono, audio.sampleRate));
+    ex = smooth(above(rumble(mono, audio.sampleRate)));
     name = file.name;
     duration = audio.duration;
   } catch {
@@ -179,7 +199,7 @@ $('file').onchange = async () => {
   }
   const kept = JSON.parse(localStorage.getItem(name) || '{}');
   edits = { added: kept.added || [], removed: kept.removed || [] };
-  if (kept.sens) $('sens').value = kept.sens;
+  if (kept.line) line = kept.line;
   URL.revokeObjectURL($('player').src);
   $('player').src = URL.createObjectURL(file);
   $('note').textContent = `${name}, ${time(duration)}`;
@@ -188,7 +208,23 @@ $('file').onchange = async () => {
   refresh();
 };
 
-$('sens').oninput = () => { keep(); refresh(); };
+function moveLine(to) {
+  line = Math.min(Math.max(to, 2), 16);
+  keep();
+  refresh();
+}
+const lineAt = (e) => (180 - 18 - e.offsetY) / DB;
+$('wave').onpointerdown = (e) => {
+  dragging = Math.abs(lineAt(e) - line) * DB < 9;
+  if (dragging) return $('wave').setPointerCapture(e.pointerId);
+  $('player').currentTime = ($('scroll').scrollLeft + e.offsetX) / PX;
+  draw();
+};
+$('wave').onpointermove = (e) => {
+  $('wave').style.cursor = dragging || Math.abs(lineAt(e) - line) * DB < 9 ? 'ns-resize' : 'pointer';
+  if (dragging) moveLine(lineAt(e));
+};
+$('wave').onpointerup = $('wave').onpointercancel = () => { dragging = false; };
 $('add').onclick = add;
 $('undo').onclick = () => { if (confirm('Throw away the claps you added and deleted?')) { edits = { added: [], removed: [] }; keep(); refresh(); } };
 $('save').onclick = () => {
@@ -200,7 +236,6 @@ $('save').onclick = () => {
   link.click();
 };
 $('scroll').onscroll = draw;
-$('wave').onclick = (e) => { $('player').currentTime = ($('scroll').scrollLeft + e.offsetX) / PX; draw(); };
 $('player').ontimeupdate = () => {
   const view = $('scroll'), at = $('player').currentTime * PX;
   if (!$('player').paused && (at < view.scrollLeft || at > view.scrollLeft + view.clientWidth * 0.9)) view.scrollLeft = at - 60;
@@ -210,6 +245,7 @@ onresize = () => ex && draw();
 onkeydown = (e) => {
   if (!ex || e.ctrlKey || e.metaKey) return;
   const now = $('player').currentTime, key = e.key.toLowerCase();
+  if (key === 'arrowup' || key === 'arrowdown') { e.preventDefault(); return moveLine(line + (key === 'arrowup' ? 0.5 : -0.5)); }
   const current = [...found].reverse().find((c) => now >= c.t - 2.5 && now <= c.end);
   if (key === 'a') add();
   else if (key === 'd' && current) remove(current);
