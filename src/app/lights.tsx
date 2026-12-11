@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type HaSettings, NO_HA, loadHa, saveHa } from '@/ha';
 import { type Light, cleanUrl, flash, getLights, settle } from '@/haCore';
 import { type Lamps, loadLamps, saveLamps } from '@/lampPrefs';
+import { OrderList } from '@/OrderList';
 import { usePrefs } from '@/shell/prefs';
 import { Pills } from '@/shell/ui';
 
@@ -45,6 +46,7 @@ export default function Lights() {
     if (own) loadLamps(app).then(setMine);
   }, [app, own]);
   const picked = own ? mine.picks : ha.lights;
+  const [dragging, setDragging] = useState(false);
   const [train, changeTrain] = usePrefs('train', { minutes: 30, kind: 'modern' });
 
   const toggle = (id: string, on: boolean) => {
@@ -64,7 +66,7 @@ export default function Lights() {
   const test = () => flash(ha, picked).then(() => settle(ha)).catch(() => setNote('The test flash did not work.'));
 
   return (
-    <ScrollView style={s.screen} keyboardShouldPersistTaps="handled"
+    <ScrollView style={s.screen} keyboardShouldPersistTaps="handled" scrollEnabled={!dragging}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24 }}>
       <View style={s.bar}>
         <Text style={s.title}>{app ? `Lights: ${title ?? app}` : 'Home Assistant'}</Text>
@@ -108,7 +110,14 @@ export default function Lights() {
             options={[{ value: 'modern', label: 'Modern' }, { value: 'steam', label: 'Steam' }]} />
         </View>
       )}
-      {app === 'train' && <Text style={s.note}>Each lamp post that passes the window lights the next lamp, in the order you switch them on. The posts come from the right, so start with the lamp on the right.</Text>}
+      {app === 'train' && picked.length > 1 && (
+        <View style={{ marginTop: 18 }}>
+          <Text style={s.h}>ORDER OF THE LAMPS</Text>
+          <OrderList ids={picked} names={Object.fromEntries(lights.map((l) => [l.id, l.name]))} onDrag={setDragging}
+            onChange={(picks) => { setMine({ ...mine, picks }); saveLamps(app, { ...mine, picks }); }} />
+        </View>
+      )}
+      {app === 'train' && <Text style={s.note}>Each lamp post that goes by sweeps light across the lamps in this order. The posts come from the right, so put the lamp on the right first. Drag the handle on the right of a row to change the order.</Text>}
       {!!note && <Text style={s.note}>{note}</Text>}
       {rooms.map((room) => {
         const inRoom = lights.filter((l) => l.room === room);

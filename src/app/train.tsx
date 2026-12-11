@@ -42,7 +42,7 @@ export default function NightTrain() {
 
   const { set, ids } = lamps;
   const lampKey = ids.join();
-  // The lamps are in the order they were chosen, like a row along the line: each lamp post that goes by lights the next one.
+  // The lamps are in the order they were chosen, like a row along the line: each lamp post that goes by sweeps light across them.
   useEffect(() => {
     if (!running) {
       speed.set(withTiming(0, { duration: 3000 }));
@@ -56,13 +56,11 @@ export default function NightTrain() {
 
     const middle = width / 2 + 40; // where a post is when it is in the middle of the screen
     let was = (pos.get() * POST_FACTOR) % POST_GAP;
-    let turn = 0;
     const watch = setInterval(() => {
       const now = (pos.get() * POST_FACTOR) % POST_GAP;
       if (rooms.length && was < middle && now >= middle) {
-        const id = rooms[turn++ % rooms.length];
-        set(PASS, [id]);
-        later(1400, () => set(NIGHT, [id]));
+        // the light sweeps over the lamps one after another, in the order chosen
+        rooms.forEach((id, i) => later(i * 450, () => { set(PASS, [id]); later(1000, () => set(NIGHT, [id])); }));
       }
       was = now;
     }, 80);
